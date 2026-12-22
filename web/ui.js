@@ -137,7 +137,7 @@ function removeService(i){
  remember();settings(0)
 }
 function modelHome(){
- return info('通过本机 Magpie 网关选择模型。网关可能将消息转发至外部服务。')+
+ return head('Magpie · 本机网关',smallBtn('chip','diagnostics()','本机自检'))+info('网关可能将消息转发至外部服务。')+
  '<div class=topline>'+head('已配置的模型（'+config.services.length+'）',smallBtn('plus','service()','新增模型'))+'</div>'+
  (config.services.map((s,i)=>{
  let [x,y]=config.selected||[],local=/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.)/.test(s.url)

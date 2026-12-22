@@ -393,3 +393,122 @@ function compactTurns(history){
  }
  return result
 }
+
+// Synthetic diagnostics. Never call prepare(), which assembles personal context.
+function diagnostics(){
+ const [index,model]=config.selected||[]
+ const vision=!!(model&&config.services[index]?.vision)
+ modal('本机自检',card(head('默认模型',esc(model||'未选择'))+
+ info('在独立临时库写入并重读合成消息和图片，然后读取 Magpie 模型列表。不会把个人资料、技能或历史对话发给模型。'))+
+ card(sw('testText','三路并发与流式回复',!!model)+sw('testVision','图片读数',vision)+
+ info('并发测试使用同一个默认模型，最多调用 3 次。图片测试另调用 1 次。网关可能转发至云端并产生费用。取消勾选可只检查存储和模型列表。'))+
+ '<div class="row wrap"><button class=dark id=runProbe>开始自检</button><button class=chip id=copyProbe hidden>复制报告</button></div><div id=probeResults aria-live="polite"></div>','settings(0)')
+ const start=$('#runProbe'),copy=$('#copyProbe'),out=$('#probeResults')
+ const text=panel.querySelector('[name=testText]'),image=panel.querySelector('[name=testVision]')
+ text.disabled=!model;image.disabled=!vision
+ if(!vision)image.closest('label').title='需选择默认模型并开启图片输入'
+ start.onclick=async()=>{
+  if(start.disabled)return
+  start.disabled=true;text.disabled=image.disabled=true;copy.hidden=true
+  const back=panel.querySelector('header [aria-label="返回"]')
+  if(back)back.disabled=true
+  copy.textContent='复制报告'
+  const tasks=new Set(),report=['HER R8 · 本机自检'],results=[]
+  let stopped=false
+  const stop=()=>{stopped=true;for(const id of tasks)api().Cancel(id)}
+  panel.addEventListener('close',stop,{once:true})
+  const alive=()=>!stopped&&panel.contains(out)&&panel.open
+  function show(status){
+   out.innerHTML=results.map(({name,result})=>card(head(esc(name))+info(esc(result)))).join('')+info(esc(status))
+  }
+  function record(name,result){
+   if(!alive())return
+   results.push({name,result})
+   report.push(name+' · '+result)
+   show('检查中…')
+  }
+  async function check(name,fn){
+   if(!alive())return
+   try{record(name,'通过 · '+await fn())}
+   catch(e){record(name,'未通过 · '+probeError(e))}
+  }
+  start.textContent='停止自检';start.disabled=false
+  const original=start.onclick
+  start.onclick=()=>{stop();start.disabled=true;show('正在停止…')}
+  show('正在检查本地存储…')
+  try{
+   await check('本地存储',async()=>{await api().StorageProbe();return '测试库关闭重开，消息和截图一致'})
+   await check('模型列表',async()=>{
+    const ids=await api().Models()
+    if(!ids.length)throw Error('无可用模型')
+    if(model&&!ids.includes(model))throw Error('列表中没有默认模型')
+    return ids.length+' 个模型'+(model?'，包含默认模型':'')
+   })
+   if(alive()&&text.checked){
+    show('正在发起三路独立请求…')
+    await Promise.all(['A','B','C'].map(tag=>check('并发请求 '+tag,()=>probeChat(model,tag,tasks,false))))
+   }
+   if(alive()&&image.checked){
+    show('正在识别合成图片…')
+    await check('图片读数',()=>probeChat(model,'V',tasks,true))
+   }
+  }finally{
+   panel.removeEventListener('close',stop)
+   if(back)back.disabled=false
+   if(panel.contains(out)){
+    const status=stopped?'已停止':'检查结束 · '+results.filter(r=>r.result.startsWith('通过')).length+'/'+results.length+' 项通过'
+    show(status);report.push(status)
+    copy.hidden=false
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(report.join('\n'));copy.textContent='已复制'}catch{modal('自检报告','<pre>'+esc(report.join('\n'))+'</pre>')}}
+    start.textContent='重新检查';start.onclick=original;start.disabled=false
+    text.disabled=!model;image.disabled=!vision
+   }
+  }
+ }
+}
+function probeError(e){
+ const s=String(e)
+ if(s.includes('401')||s.includes('403'))return '认证失败，请检查 MAGPIE_API_KEY 和访问权限'
+ if(s.includes('429'))return '网关限流，请稍后再试'
+ if(s.includes('3425'))return '无法连接，请检查 Magpie 是否启动及 3425 端口'
+ if(s.includes('HTTP'))return s.match(/HTTP \d{3}/)?.[0]||'网关响应异常'
+ if(s.includes('中断'))return '流式响应中断，请检查 SSE 和结束标记'
+ if(s.includes('取消')||s.includes('canceled'))return '已取消'
+ if(s.includes('超时')||s.includes('deadline'))return '等待回复超时'
+ if(/^(测试|重读|截图重读|无法创建测试|无法初始化测试|列表中|无可用|读数|返回内容|未收到|事件内容)/.test(s.replace(/^Error: /,'')))return s.replace(/^Error: /,'')
+ return '请求未完成，请检查网关日志或模型能力'
+}
+function probePicture(code){
+ const canvas=document.createElement('canvas')
+ canvas.width=540;canvas.height=180
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='white';ctx.fillRect(0,0,540,180)
+ ctx.fillStyle='black';ctx.font='bold 88px monospace';ctx.textAlign='center'
+ ctx.fillText(code,270,120)
+ return canvas.toDataURL('image/png')
+}
+async function probeChat(model,tag,tasks,vision){
+ const num=String(Math.floor(100000+Math.random()*900000))
+ const expected=vision?num:tag+num
+ const content=vision?[{type:'text',text:'只输出图片里的六位数字，不要解释。'},{type:'image_url',image_url:{url:probePicture(num)}}]:'请原样输出以下代码，不要加标点或解释：'+expected
+ const raw=JSON.stringify({model,stream:true,max_tokens:256,messages:[{role:'user',content}]})
+ const id='probe-'+Date.now()+'-'+tag+'-'+num
+ const begin=performance.now()
+ let body='',count=0,first,timedOut=false
+ const off=window.runtime.EventsOn('her:'+id,delta=>{
+  if(!count)first=Math.round(performance.now()-begin)
+  count++;body+=delta
+ })
+ const timeout=setTimeout(()=>{timedOut=true;api().Cancel(id)},60000)
+ tasks.add(id)
+ try{
+  const answer=await api().Chat(id,raw)
+  const total=Math.round(performance.now()-begin)
+  for(let n=0;body!==answer&&n<10;n++)await new Promise(resolve=>setTimeout(resolve,30))
+  if(answer.trim()!==expected)throw Error(vision?'读数不符，请检查视觉模型':'返回内容与独立测试码不符')
+  if(!count)throw Error('未收到 Wails 流式事件')
+  if(body!==answer)throw Error('事件内容与最终结果不一致')
+  return '首段 '+first+' ms，总计 '+total+' ms，'+count+' 段'
+ }catch(e){if(timedOut)throw Error('超时');throw e}
+ finally{clearTimeout(timeout);tasks.delete(id);off()}
+}

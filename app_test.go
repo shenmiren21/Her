@@ -146,3 +146,36 @@ func TestTenThousand(t *testing.T) {
 	save(10001, 1)
 	save(9999, 2)
 }
+
+func TestStorageProbeIsolation(t *testing.T) {
+	root := t.TempDir()
+	s, err := openStorage(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	if err = s.save(`{"version":5,"logs":[[[-1,"existing",[]]]],"rooms":[]}`); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{store: s}
+	if err = a.StorageProbe(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.load()
+	if err != nil || before != after {
+		t.Fatal("probe changed user state", err)
+	}
+	files, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.Name(), ".her-probe-") {
+			t.Fatal(f.Name())
+		}
+	}
+}

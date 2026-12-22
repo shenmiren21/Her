@@ -11,15 +11,31 @@ const {pathToFileURL}=require('node:url')
  p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
  await p.addInitScript(()=>{
  const listeners={}
+ const draw=CanvasRenderingContext2D.prototype.fillText
+ CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.drawn=text;return draw.call(this,text,...args)}
+ window.probes=[]
+
  window.runtime={EventsOn(k,f){listeners[k]=f;return ()=>delete listeners[k]}}
  window.go={main:{App:{
  Load:async()=>localStorage.testData||'',
  Save:async data=>{if(window.failSave)throw Error('disk full');localStorage.testData=data;return []},
+ StorageProbe:async()=>{},
  Models:async()=>['vision-test'],
  Chat:async(k,raw)=>{
  if(window.failChat)throw Error('stream interrupted')
  const q=JSON.parse(raw)
  if(!q.stream||q.model!=='vision-test')throw Error('invalid request')
+ if(k.startsWith('probe-')){
+ const value=q.messages[0].content
+ if(q.messages.length!==1||q.messages[0].role!=='user')throw Error('unexpected context')
+ const code=typeof value==='string'?value.slice(-7):window.drawn
+ if(Array.isArray(value)&&(!value[1].image_url.url.startsWith('data:image/png;')||value[0].text.includes(code)))throw Error('bad image')
+ window.probes.push(code)
+ await new Promise(done=>setTimeout(done,20))
+ listeners['her:'+k](code.slice(0,2))
+ listeners['her:'+k](code.slice(2))
+ return code
+ }
  listeners['her:'+k]('分析')
  return '分析 [M1]。\n建议回复：下周见'
  }}}}
@@ -29,8 +45,14 @@ const {pathToFileURL}=require('node:url')
  const form=p.locator('#panel')
  const close=()=>form.locator('header [aria-label="关闭"]').click()
  await p.locator('aside footer button').click()
- await click('新增模型');await click('拉取模型');await click('vision-test');await click('添加并使用')
+ await click('新增模型');await click('拉取模型');await click('vision-test');await form.locator('input[name=vision]').setChecked(true,{force:true});await click('添加并使用')
  await form.locator('.provider .active').waitFor()
+ const saved=await p.evaluate(()=>localStorage.testData)
+ await click('本机自检')
+ await click('开始自检')
+ await form.getByText(/6.6 项通过/).waitFor()
+ assert.equal(await p.evaluate(()=>window.probes.length),4)
+ assert.equal(await p.evaluate(()=>localStorage.testData),saved)
  await close()
  await p.locator('aside .add-person').click()
  await form.locator('[name=name]').fill('小林')
