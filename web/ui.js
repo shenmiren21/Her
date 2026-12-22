@@ -35,12 +35,12 @@ function render(){
  document.body.classList.toggle('large',!!config.prefs.large);document.body.classList.toggle('plain',!!config.prefs.plain)
  baseRender()
  if(config.prefs.hide){let el=$('aside .persons');while(el&&el.tagName!='FOOTER'){let next=el.nextElementSibling;el.remove();el=next}}
- if(page==0&&id>=0)feed.querySelectorAll('.reply-actions').forEach(el=>{if(stars.includes(el.previousElementSibling.textContent))markDone(el.lastElementChild,'已收藏')})
+ if(page==0&&id>=0)feed.querySelectorAll('.reply-actions').forEach(el=>{if(!saveFailed&&stars.includes(el.previousElementSibling.textContent))markDone(el.lastElementChild,'已收藏')})
  if(page===0){let badge=$('header .badge')
  if(id<0||linked[id]==null||linked[id]<0)badge.outerHTML=action(esc(bots[config.agent])+'','chooseAgent()','badge','bot')
  if(id===topics.length){$('header .badge').outerHTML=action('临时 · 关联并保存','assign()','badge','person')}
  if(id<0)msg.placeholder='临时分析 · 关联联系人后保存'
- if(id>=0&&id<topics.length)feed.querySelectorAll('.reply-actions').forEach((el,k)=>el.insertAdjacentHTML('beforeend',smallBtn('edit','feedback('+k+')','实际反馈')))
+ if(id>=0&&id<topics.length)feed.querySelectorAll('.reply-actions,.failed-response').forEach((el,k)=>!el.classList.contains('failed-response')&&el.insertAdjacentHTML('beforeend',smallBtn('edit','feedback('+k+')','实际反馈')))
  if(id>=0)feed.querySelector('center').innerHTML=smallBtn('cube','contextView()','上下文详情')+'<small>Magpie · 本机网关</small>'
  }
  if(page===2)feed.querySelector('h2').insertAdjacentHTML('beforeend',' <span class=tag>本地存储</span>')

@@ -36,6 +36,6 @@ function baseMake(g){let n=nm.value.trim(),m=[...dlg.querySelectorAll(':checked'
 const linked=[]
 function start(i){logs.length=topics.length;linked[logs.length]=i;logs.push([]);topics.push(people[i]+' · 新分析');go(0,logs.length-1);persist()}
 function markDone(b,label){b.lastChild.textContent=label;b.classList.add('active');b.setAttribute('aria-label',label)}
-function saveStar(b){const reply=b.parentElement.previousElementSibling.textContent;if(!stars.includes(reply))stars.push(reply);persist();markDone(b,'已收藏')}
+async function saveStar(b){const reply=b.parentElement.previousElementSibling.textContent;if(!stars.includes(reply))stars.push(reply);if(await persist())markDone(b,'已收藏')}
 async function copyText(b){const reply=b.parentElement.previousElementSibling.textContent;try{await navigator.clipboard.writeText(reply);markDone(b,'已复制')}catch{pop('长按复制',reply)}}
 </script><script src=ui.js></script><script src=desktop.js></script></html>

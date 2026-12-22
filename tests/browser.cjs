@@ -1,0 +1,85 @@
+// Run with Playwright and optional CHROME_PATH. Only the native boundary is mocked.
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
+ try{
+ const p=await browser.newPage({viewport:{width:1180,height:820}})
+ p.setDefaultTimeout(3500)
+ const errors=[]
+ p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+ p.on('dialog',async d=>{errors.push(d.message());await d.dismiss()})
+ await p.addInitScript(()=>{
+ const listeners={}
+ window.runtime={EventsOn(k,f){listeners[k]=f;return ()=>delete listeners[k]}}
+ window.go={main:{App:{
+ Load:async()=>localStorage.testData||'',
+ Save:async data=>{if(window.failSave)throw Error('disk full');localStorage.testData=data;return []},
+ Models:async()=>['vision-test'],
+ Chat:async(k,raw)=>{
+ if(window.failChat)throw Error('stream interrupted')
+ const q=JSON.parse(raw)
+ if(!q.stream||q.model!=='vision-test')throw Error('invalid request')
+ listeners['her:'+k]('分析')
+ return '分析 [M1]。\n建议回复：下周见'
+ }}}}
+ })
+ await p.goto(pathToFileURL(require('path').resolve('web/index.html')).href)
+ const click=t=>p.getByText(t,{exact:true}).filter({visible:true}).first().click()
+ const form=p.locator('#panel')
+ const close=()=>form.locator('header [aria-label="关闭"]').click()
+ await p.locator('aside footer button').click()
+ await click('新增模型');await click('拉取模型');await click('vision-test');await click('添加并使用')
+ await form.locator('.provider .active').waitFor()
+ await close()
+ await p.locator('aside .add-person').click()
+ await form.locator('[name=name]').fill('小林')
+ await click('保存联系人');await click('双方原文');await click('添加原文')
+ await form.locator('[name=day]').fill('2026-12-20')
+ await form.locator('[name=lines]').fill('我：周末见吗\n对方：下周吧\n---\n对方：下周吧\n我：好')
+ await click('预览并核对');await click('确认归档')
+ await form.getByText('共 3 条',{exact:true}).waitFor()
+ await close()
+ await p.locator('aside').getByText('小林',{exact:true}).click()
+ await form.getByText('新建分析',{exact:true}).click()
+ await p.locator('#msg').fill('如何回复');await p.locator('#msg').press('Enter')
+ await p.locator('.reply-actions').waitFor()
+ await p.evaluate(()=>window.failSave=true)
+ await click('收藏')
+ await p.waitForFunction(()=>document.body.innerText.includes('已收藏')||document.body.innerText.includes('重试保存'))
+ assert.match(errors.shift(),/disk full/)
+ assert.equal(await p.getByText('已收藏',{exact:true}).count(),0,'failed save marked successful')
+ await p.evaluate(()=>window.failSave=false)
+ await click('重试保存')
+ await p.getByText('已收藏',{exact:true}).waitFor()
+ await p.reload()
+ await p.locator('.history-row').first().click()
+ await p.locator('summary').click()
+ assert.match(await p.locator('details').innerText(),/周末见吗/)
+ await p.getByText('已收藏',{exact:true}).waitFor()
+ await p.evaluate(()=>window.failChat=true)
+ await p.locator('#msg').fill('断流测试');await p.locator('#msg').press('Enter')
+ await p.locator('.failed-response').waitFor()
+ assert.equal(await p.locator('.reply-actions').count(),1)
+ await p.evaluate(()=>window.failChat=false)
+ await p.locator('#msg').fill('再次提问');await p.locator('#msg').press('Enter')
+ await p.locator('.reply-actions').nth(1).waitFor()
+ await p.locator('aside [aria-label="空间"]').click()
+ for(let i=0;i<10;i++){
+ await p.locator('.tile').nth(i).click()
+ await form.waitFor()
+ await close()
+ }
+ await p.locator('aside [aria-label="Bot"]').click()
+ await click('恋爱军师团')
+ await p.locator('#msg').fill('群聊问题');await p.locator('#msg').press('Enter')
+ await click('汇总本轮观点')
+ await close()
+ for(const width of [540,760,1180]){
+ await p.setViewportSize({width,height:600})
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ assert.deepEqual(errors,[])
+ console.log('Chromium desktop flow passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

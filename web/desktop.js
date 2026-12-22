@@ -1,5 +1,21 @@
 const api=()=>window.go.main.App
 let active=false, pending=Promise.resolve(),available=[],running=new Set()
+let saveFailed=false
+function saveStatus(failed){
+ saveFailed=failed
+ const old=document.getElementById?.('saveProblem')
+ if(!failed){old?.remove();return}
+ if(old)return
+ const bar=document.createElement('div')
+ bar.id='saveProblem'
+ bar.setAttribute('role','alert')
+ bar.innerHTML='有更改未保存，请勿退出。<button class="chip" onclick="retrySave()">重试保存</button>'
+ document.body.appendChild(bar)
+}
+async function retrySave(){
+ if(active)return
+ if(await persist())refresh()
+}
 function persist(){
  const raw=snapshot(true)
  // Match the Go traversal order and keep object references across queued saves.
@@ -11,12 +27,13 @@ function persist(){
  }
  pending=pending.then(async()=>{
   const refs=await api().Save(raw)
-  if(refs?.length!==uploads.length)return true
+  if((refs?.length||0)!==uploads.length)throw Error('附件保存结果不完整')
+  saveStatus(false)
   uploads.forEach(({images,i,url},j)=>{
    if(images[i]===url)images[i]=refs[j]
   })
   return true
- }).catch(e=>{alert('未能保存到 SQLite：'+e);return false})
+ }).catch(e=>{saveStatus(true);alert('未能保存到 SQLite：'+e);return false})
  return pending
 }
 async function discover(test=false){
@@ -109,6 +126,8 @@ function unlockUI(){
  const b=$('#app [aria-label="发送"]');if(b)b.innerHTML=icon('up')
 }
 function analysisBody(i,s){
+ if(s.startsWith('请求失败：'))return '<h3>'+esc(bots[i])+'</h3><p class=failed-response role=alert>'+esc(s)+'</p>'
+
  const parts=s.split(/\n+建议回复[：:]/),answer=parts.length>1?parts.pop().trim():s
  return '<h3>'+esc(bots[i])+' 的分析</h3><span class=bodytext>'+esc(parts.join('\n'))+'</span><div class=box><b>'+(answer===s?'分析结果':'建议回复')+'</b><p>'+esc(answer)+'</p><div class=reply-actions>'+smallBtn('copy','copyText(this)','复制')+smallBtn('heart','saveStar(this)','收藏')+'</div></div>'
 }
