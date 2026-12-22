@@ -58,7 +58,7 @@ function contextView(){let p=linked[id],log=logs[id]||[]
 
 function jump(p,i=-1){panel.close();go(p,i)}
 function contact(i,noteText=''){let d=config.people[i]||{}
- modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','timeline('+i+')','关系事件'))+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
+ modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','timeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
 function editPerson(i=-1,associate=false){let d=config.people[i]||{}
  modal(i<0?'新建联系人':'编辑联系人',form(card(field('name','昵称或备注',people[i]||'','required')+field('relation','当前关系',d.relation,'','朋友、暧昧、同事…')+field('goal','关系目标',d.goal)+field('style','和对方聊天时的表达偏好',d.style,'','例如，简短、少用表情')+field('notes','相识经历与沟通偏好',d.notes,'area')),v=>{if(people.some((n,j)=>j!=i&&n==v.name))return fail('已有同名联系人，请使用其他备注');if(i<0)i=people.length;people[i]=v.name;config.people[i]=v;return ()=>associate?bindPerson(i):contact(i)},'保存联系人'),i<0?'space(1)':'contact('+i+')')}
 function newPerson(){editPerson()}
@@ -95,7 +95,7 @@ function settings(i){
  null,null,
  info('数据保存在本机应用目录，未加密。请使用示例资料，不要输入密钥或敏感信息。')+sw('hide','隐藏侧栏联系人与历史',p.hide)+info('隐藏只影响页面展示，无法替代访问控制。')][i-5]
  html+=form(note('模型请求仅通过本机 Magpie 网关发送。')+card(content),v=>Object.assign(p,v))}
- if(i==9)html+=info('管理本地对话记录与应用信息。')+'<h4>本地数据与关于</h4>'+card(head('<div><b>清空本地对话记录</b>'+info('仅删除本机聊天和分析历史，保留模型配置与档案。')+'</div>',action('清空会话','clearChats()','danger'))+'<hr>'+info('HER · 桌面版，文字与配置保存在本机应用目录。'))+card(head('完整备份与恢复')+info('加密保存已归档的聊天、截图、联系人、记忆和设置。临时分析不包含在内。')+'<div class="row wrap">'+action('加密备份','archiveDialog(false)','dark')+action('恢复备份','archiveDialog(true)')+'</div><hr>'+head('文字副本',smallBtn('cube','backup()','导出 JSON'))+info('导出的 JSON 为明文，不包含截图。')+smallBtn('person','settings(8)','隐私与安全'))
+ if(i==9)html+=info('管理本地对话记录与应用信息。')+'<h4>本地数据与关于</h4>'+card(head('<div><b>清空本地对话记录</b>'+info('删除本机双方原文、聊天和分析历史，保留模型配置与档案。')+'</div>',action('清空会话','clearChats()','danger'))+'<hr>'+info('HER · 桌面版，文字与配置保存在本机应用目录。'))+card(head('完整备份与恢复')+info('加密保存已归档的聊天、截图、联系人、记忆和设置。临时分析不包含在内。')+'<div class="row wrap">'+action('加密备份','archiveDialog(false)','dark')+action('恢复备份','archiveDialog(true)')+'</div><hr>'+head('文字副本',smallBtn('cube','backup()','导出 JSON'))+info('导出的 JSON 为明文，不包含截图。')+smallBtn('person','settings(8)','隐私与安全'))
  const core=[0,4,9].includes(i)
  modal(menu?'系统设置':views[i],html,core?'':i==5?'settings(0)':i==8?'settings(9)':'',core?i:-1,menu)
 }
@@ -174,8 +174,8 @@ function paintIDs(){
  $('#selectedIDs').innerHTML=chips.map((m,i)=>`<span><button type=button class="${preferred===m?'active':''}" onclick="preferred=chips[${i}];paintIDs()">${esc(m)}</button><button type=button aria-label="移除模型" onclick="chips.splice(${i},1);paintIDs()">×</button></span>`).join('')
  $('#quick').innerHTML=quick.map(m=>`<button type=button onclick="document.getElementById('mid').value=this.textContent;addIDs()" ${chips.includes(m)?'disabled':''}>${esc(m)}</button>`).join('')||info('请按服务商提供的 ID 手动添加。')
 }
-function clearChats(){if(!confirm('清空本机的分析和 Bot 会话记录？模型配置、联系人、记忆、收藏和档案会保留。此操作无法撤销。'))return
- rooms.forEach(r=>r.log=[]);topics=[];config.feedback={};linked.length=0;logs=[];persist();jump(0);settings(9)}
+function clearChats(){if(!confirm('清空本机的双方原文、分析和 Bot 会话记录？模型配置、联系人、记忆、收藏和档案会保留。此操作无法撤销。'))return
+ rooms.forEach(r=>r.log=[]);topics=[];config.feedback={};config.originals=[];linked.length=0;logs=[];persist();jump(0);settings(9)}
 
 
 function attachMenu(){modal('添加',btn('pic','panel.close();files.click()','上传截图','list')+(page===0?btn('person',id>=0?'assign()':'space(1)',id>=0?'关联并保存本次分析':'选择联系人','list')+btn('clock','eventForm()','添加关系事件','list')+btn('plus','editPerson()','新建联系人','list'):'')+btn('edit','panel.close();msg.focus()','输入或粘贴文字','list'))}
