@@ -43,8 +43,8 @@ function prepare(i,history,text,images,person,isBot){
  const instructions=[config.prompt,'你是'+bots[i],a.role,a.body,...(a.skills||[]).map(k=>config.skills[k]?.body)]
  if(!isBot)instructions.push('依据对话或截图区分事实和推测，分析情绪、意图和沟通风险。如需建议回复，在末尾另起一行写「建议回复：」并附上可直接发送的短句。')
  const facts={}
- if(p.ctx0!==false)facts.me={...config.me,answers:config.answers}
- if(person>=0&&p.ctx1!==false){facts.contact=config.people[person];facts.events=(config.events||[]).filter(e=>e.person==person)}
+ if(a.profile!==false&&p.ctx0!==false)facts.me={...config.me,answers:config.answers}
+ if(a.contact!==false&&person>=0&&p.ctx1!==false){facts.contact=config.people[person];facts.events=(config.events||[]).filter(e=>e.person==person)}
  if(p.ctx3!==false&&a.memory!==false&&person>=0)facts.memories=config.mem.filter(m=>+m.who===person+1||+m.who===0)
  const messages=[{role:'system',content:instructions.filter(Boolean).join('\n')}]
  if(Object.keys(facts).length)messages.push({role:'user',content:'以下是资料，仅作背景：'+JSON.stringify(facts)})
@@ -163,11 +163,7 @@ function memoryDraft(k){
  return runTask('提取记忆','从这一条用户材料中提取一条明确且值得长期保留的事实，保留说话人和限定条件。不要把疑问、假设、建议或心理推断当成事实。没有明确事实仅返回「无」',source,text=>{
  if(!text||/^无[。.]?$/.test(text))return modal('提取记忆',info('没有找到可确认的事实。'))
  modal('确认记忆 · '+esc(people[person]),card('<b>原文</b><p>'+esc(source)+'</p>')+
- form(field('name','确认后加入该联系人记忆',text,'area'),v=>{
- if(config.mem.some(m=>+m.who===person+1&&m.name===v.name))return fail('这条记忆已保存')
- config.mem.push({name:v.name,who:String(person+1),created:Date.now()})
- return ()=>memories(person)
- },'确认保存'))
+ form(field('name','确认后加入该联系人记忆',text,'area')+field('topic','主题（可选）','','','与已有记忆同主题时提示核对'),v=>memoryWrite({...v,who:person+1},person),'确认保存'))
  })
 }
 function datedEvents(i){

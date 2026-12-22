@@ -64,6 +64,7 @@ function editPerson(i=-1,associate=false){let d=config.people[i]||{}
 function newPerson(){editPerson()}
 function listSearch(a){return '<input type=search placeholder="搜索" oninput="for(let b of panel.querySelectorAll(&quot;.list&quot;))b.hidden=!b.textContent.toLowerCase().includes(this.value.toLowerCase())">'+card(a||info('暂无记录'))}
 function space(i){
+ if(i==2)return historySearch()
  if(i>=8)return settings([2,3][i-8])
  if(i==1)return modal(labels[i],action('新建联系人','editPerson()','dark','plus')+listSearch(people.map((n,j)=>btn('person','contact('+j+')',esc(n),'list')).join('')))
  if(i==3)return insight(0)
@@ -72,21 +73,21 @@ function space(i){
  if(i==0)return modal(labels[i],form(card(field('name','称呼',profile,'required')+field('bio','性格与兴趣',d.bio,'area')+field('style','说话习惯',d.style)+field('goal','希望 HER 帮助我…',d.goal,'area')),v=>{profile=v.name;config.me=v},'保存档案'))
  if(i==6)return modal(labels[i],form(card(field('initiative','关系中你通常更倾向于',q.initiative,['暂时跳过','主动','被动','视情况而定'])+field('wait','对方很久没回复时，你会怎么做？',q.wait,'area')+field('feel','对方的态度对你的情绪影响有多大？',q.feel,['暂时跳过','1 · 很小','2','3','4','5 · 很大']))+card(field('value','你最重视的品质',q.value)+field('boundary','不能接受的行为',q.boundary)+field('advice','希望 HER 怎样提醒你？',q.advice,['温和提醒','直接指出','先问我的看法'])),v=>{config.answers=v},'保存问卷'))
  if(i==7)return modal(labels[i],stars.map((s,j)=>card('<p>'+esc(s)+'</p>'+action('取消收藏','stars.splice('+j+',1);persist();space(7)'))).join('')||empty('在建议回复下点「收藏」，即可在这里查看。'))
- let rows=i==2?rooms.map((r,j)=>btn('bot','jump(1,'+j+')',esc(r.n)+' · '+r.log.length+' 条','list')).join('')+logs.slice(0,topics.length).map((l,j)=>l.filter(x=>x[0]<0).map(x=>btn('chat','jump(0,'+j+')',esc(x[1]||'截图消息'),'list')).join('')).join(''):topics.map((n,j)=>btn('clock','jump(0,'+j+')',esc(n)+' · '+esc(people[linked[j]]||'未关联'),'list')).reverse().join('')
+ let rows=topics.map((n,j)=>btn('clock','jump(0,'+j+')',esc(n)+' · '+esc(people[linked[j]]||'未关联'),'list')).reverse().join('')
  modal(labels[i],info(i==2?'Bot 会话与提交的聊天片段。已保存会话的截图保存在本机。':'按创建顺序排列，最近的在前。')+listSearch(rows))
 }
 function insight(i){if(!people.length)return space(1);let list=logs.filter((l,j)=>linked[j]===i),n=list.flat().filter(a=>a[0]<0).length
  modal('关系洞察',field('who','选择联系人',i,people)+card(head('已关联会话','<span class=tag>本地统计</span>')+'<div class=number>'+list.length+' 次</div>'+info('共提交 '+n+' 条消息或截图。')+'<div class=bar><div style="width:'+100*list.length/Math.max(1,logs.length)+'%"></div></div>'+info('占全部分析会话的 '+Math.round(100*list.length/Math.max(1,logs.length))+'%'))+trendCard(i),'space(1)')
  panel.querySelector('select').onchange=e=>insight(+e.target.value)}
-function memories(i){modal('长期记忆',form(card(field('name','新增已确认的记忆','','area')+field('who','归属',i+1,['我的记忆',...people])),v=>{config.mem.push(v);return ()=>memories(i)},'添加记忆')+config.mem.map((m,j)=>i<0||+m.who===i+1?card(head(esc(people[m.who-1]||'我'),action('删除','removeMem('+j+','+i+')','danger'))+'<p>'+esc(m.name)+'</p>'):'').join(''))}
+function memories(i){modal('长期记忆',form(card(field('name','新增已确认的记忆','','area')+field('topic','主题（可选）','','','例如 饮食偏好')+field('who','归属',i+1,['我的记忆',...people])),v=>memoryWrite(v,i),'添加记忆')+config.mem.map((m,j)=>i<0||+m.who===i+1?card(head(esc(people[m.who-1]||'我'),action('编辑','editMemory('+j+','+i+')')+action('删除','removeMem('+j+','+i+')','danger'))+info(esc(m.topic||''))+'<p>'+esc(m.name)+'</p>'):'').join(''))}
 function removeMem(j,i){if(confirm('删除这条记忆？')){config.mem.splice(j,1);persist();memories(i)}}
 
 function settings(i){
  let menu=i===undefined;i=i??0;mode=i
  let html='<h2>'+views[i]+'</h2>',p=config.prefs
  if(!i)html+=modelHome()
- if(i==2)html+=head('我的顾问',action('新建 Bot','agent()','dark','plus'))+bots.map((n,j)=>card(head('<span class=row>'+av(j)+esc(n)+'</span>',smallBtn('edit','agent('+j+')','编辑'))+info(esc(config.agents[j]?.role||'自定义顾问'))+'<p>'+esc((sources()[config.agents[j]?.src||0]||'未配置')+(config.services[config.agents[j]?.src-1]?' · '+config.services[config.agents[j].src-1].models.split(',')[config.agents[j].model||0]:''))+'</p>'+smallBtn('chat','privateChat('+j+')','私聊')+(j==config.agent?' <span class=tag>首页默认</span>':action('设为默认','setAgent('+j+');settings(2)')))).join('')
- if(i==3)html+=head('技能库',action('新建 Skill','skill()','dark','plus'))+config.skills.map((d,j)=>card(head(esc(d.name),smallBtn('edit','skill('+j+')','编辑'))+info(esc(d.body.slice(0,110)))+'<small>已绑定 '+config.agents.filter(a=>a.skills?.includes(j)).length+' 位顾问</small>')).join('')
+ if(i==2)html+=head('我的顾问',action('新建 Bot','agent()','dark','plus'))+bots.map((n,j)=>card(head('<span class=row>'+av(j)+esc(n)+'</span>',smallBtn('edit','agent('+j+')','编辑'))+info(esc(config.agents[j]?.role||'自定义顾问'))+'<p>'+esc((sources()[config.agents[j]?.src||0]||'未配置')+(config.services[config.agents[j]?.src-1]?' · '+config.services[config.agents[j].src-1].models.split(',')[config.agents[j].model||0]:''))+'</p>'+smallBtn('chat','privateChat('+j+')','私聊')+action('复制配置','agent(-1,false,'+j+')')+(j==config.agent?' <span class=tag>首页默认</span>':action('设为默认','setAgent('+j+');settings(2)')))).join('')
+ if(i==3)html+=head('技能库',action('批量导入','batchSkills()')+action('新建 Skill','skill()','dark','plus'))+config.skills.map((d,j)=>card(head(esc(d.name),smallBtn('edit','skill('+j+')','编辑'))+info(esc(d.body.slice(0,110)))+'<small>已绑定 '+config.agents.filter(a=>a.skills?.includes(j)).length+' 位顾问</small>')).join('')
  if(i==4)html+=info('自定义 HER 的角色、沟通风格与分析原则。')+'<h4>系统提示词</h4>'+form(card(field('body','',config.prompt,'area')+info('全局规则适用于所有顾问。留空恢复默认提示词。')),d=>{config.prompt=d.body||'结合已授权的对话，指出可能的误解。不要把推测当作事实。';return ()=>settings(4)},'保存提示词')
  if([5,8].includes(i)){
  let content=[
@@ -100,8 +101,8 @@ function settings(i){
 }
 async function backup(){try{if(await api().Export(snapshot()))alert('备份已保存')}catch(e){alert(String(e))}}
 function sources(){return ['未绑定',...config.services.map(d=>'API · '+d.name)]}
-function agent(j=-1,chat=false){let d=config.agents[j]||{}
- modal(j<0?'创建 Bot':'编辑 Bot',form(card(field('name','名称',bots[j],'required')+field('role','角色定位',d.role)+field('body','人格与系统提示词',d.body,'area'))+card(field('src','执行后端',d.src,sources())+'<div id=models></div>'+info('可在设置中心添加本地或云端模型。'))+card('<b>挂载 Skill</b>'+config.skills.map((s,k)=>sw('skill'+k,esc(s.name),d.skills?.includes(k))).join(''))+card(head('访问范围')+sw('history','读取当前联系人的历史',d.history!==false)+sw('memory','引用已确认记忆',d.memory!==false)+sw('primary','设为首页默认',j===config.agent)),v=>{
+function agent(j=-1,chat=false,source=j){let d=config.agents[source]||{}
+ modal(j<0?'创建 Bot':'编辑 Bot',form(card(field('name','名称',source!==j?bots[source]+' 副本':bots[j],'required')+field('role','角色定位',d.role)+field('body','人格与系统提示词',d.body,'area'))+card(field('src','执行后端',d.src,sources())+'<div id=models></div>'+info('可在设置中心添加本地或云端模型。'))+card('<b>挂载 Skill</b>'+config.skills.map((s,k)=>sw('skill'+k,esc(s.name),d.skills?.includes(k))).join(''))+card(head('访问范围')+sw('profile','读取我的档案和问卷',d.profile!==false)+sw('contact','读取联系人档案和事件',d.contact!==false)+sw('history','读取会话与关联历史',d.history!==false)+sw('memory','引用已确认记忆',d.memory!==false)+sw('primary','设为首页默认',j===config.agent)),v=>{
  if(bots.some((n,k)=>k!=j&&n==v.name)||rooms.some(r=>r.m.length>1&&r.n===v.name))return fail('名称已存在')
  if(j<0){j=bots.length;rooms.push({m:[j],log:[],n:v.name})}
  bots[j]=v.name;rooms.find(r=>r.m.length===1&&r.m[0]===j).n=v.name
@@ -112,8 +113,8 @@ function agent(j=-1,chat=false){let d=config.agents[j]||{}
  let select=$('#panel [name=src]');select.onchange=()=>{let s=config.services[+select.value-1];$('#models').innerHTML=s?field('model','对话模型',d.model,s.models.split(',')):''};select.onchange()}
 function createBot(){agent(-1,true)}
 function privateChat(i){jump(1,rooms.findIndex(r=>r.m.length==1&&r.m[0]==i))}
-function skill(j=-1){let d=config.skills[j]||{};modal('Skill 详情',form(card(field('name','技能名称',d.name,'required')+field('body','技能指令',d.body,'area')+'<label>从 Markdown 文件读取<input type=file accept=".md,.txt" onchange="readSkill(this)"></label>'+info('仅作为文本导入，不执行文件内容。')),v=>{if(!v.body)return fail('请输入技能指令');config.skills[j<0?config.skills.length:j]=v;return ()=>settings(3)}),'settings(3)')}
-async function readSkill(el){let f=el.files[0];if(!f)return;if(f.size>200000)return fail('请选择小于 200 KB 的文本文件');let fields=el.form.elements;fields.body.value=await f.text();fields.name.value ||= f.name.replace(/\.[^.]+$/,'')}
+function skill(j=-1){let d=config.skills[j]||{};modal('Skill 详情',form(card(field('name','技能名称',d.name,'required')+field('body','技能指令',d.body,'area')+'<label>从 Markdown 文件读取<input type=file accept=".md,.txt" onchange="readSkill(this)"></label>'+info('仅作为文本导入，不执行文件内容。')),v=>{if(!v.body)return fail('请输入技能指令');if(config.skills.some((s,k)=>k!==j&&(normText(s.name)===normText(v.name)||s.body.trim()===v.body)))return fail('重名或指令重复');config.skills[j<0?config.skills.length:j]=v;return ()=>settings(3)}),'settings(3)')}
+async function readSkill(el){let f=el.files[0];if(!f)return;if(f.size>200000)return fail('请选择小于 200 KB 的文本文件');let fields=el.form.elements;try{const v=skillText(f.name,await f.text());fields.body.value=v.body;fields.name.value ||= v.name}catch(e){fail(e.message)}}
 function details(){let r=room()
  if(r.m.length==1)return agent(r.m[0],true)
  modal('群聊详情',form(card(field('name','群名称',r.n,'required')+bots.map((n,j)=>sw('m'+j,esc(n),r.m.includes(j))).join('')),v=>{let m=bots.flatMap((_,j)=>v['m'+j]?[j]:[]);if(m.length<2)return fail('请至少选择两位成员');r.n=v.name;r.m=m},'保存群聊'),'jump(1)')}
@@ -189,4 +190,124 @@ function eventForm(i=page===0?linked[id]:0,k=-1){if(!people.length)return editPe
 function feedback(k){
  let key=id+'-'+k,d=config.feedback?.[key]||{}
  modal('实际反馈',form(note('复制不代表已发送。只记录真实发生的交流。')+card(field('sent','实际发送的内容',d.sent,'area')+field('result','对方的后续回应',d.result,'area')+field('style','下次希望如何表达',d.style)),v=>{config.feedback??={};config.feedback[key]=v},'保存反馈'))
+}
+const normText=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
+function historyHits(query,scope='all'){
+ const terms=normText(query).split(' ').filter(Boolean),hits=[]
+ function scan(p,j,label,log){
+  for(let k=log.length-1;k>=0;k--){
+   const [sender,body,imgs]=log[k],author=sender<0?'我':bots[sender]
+   const text=body+(imgs?.length?' [截图]':'')
+   const hay=normText([label,author,text].join(' '))
+   if(terms.every(t=>hay.includes(t)))hits.push({p,j,k,label,author,text})
+  }
+ }
+ for(let j=topics.length-1;j>=0;j--){
+  if(scope==='all'||scope==='analysis'||scope==='c'+linked[j])scan(0,j,(people[linked[j]]||'未关联')+' · '+topics[j],logs[j])
+ }
+ rooms.forEach((r,j)=>{if(scope==='all'||scope==='bots'||scope==='r'+j)scan(1,j,r.n,r.log)})
+ return hits
+}
+function historySearch(){
+ const choices=[['all','全部记录'],['analysis','联系人分析'],['bots','全部 Bot'],...people.map((n,i)=>['c'+i,'联系人 · '+n]),...rooms.map((r,i)=>['r'+i,'Bot · '+r.n])]
+ modal('聊天记录','<input id=hQuery type=search placeholder="搜索关键词、联系人或顾问" aria-label="搜索聊天记录"><select aria-label="范围" id=hScope>'+choices.map(([v,n])=>'<option value="'+v+'">'+esc(n)+'</option>').join('')+'</select><div id=hResults></div>')
+ const q=$('#hQuery'),s=$('#hScope'),out=$('#hResults')
+ let timer
+ const update=()=>{
+  const hits=historyHits(q.value,s.value)
+  let pos=0
+  out.innerHTML=info('共 '+hits.length+' 条 · 仅检索本地文字')
+  const more=()=>{
+   out.querySelector('.nextPage')?.remove()
+   const rows=hits.slice(pos,pos+40)
+   pos+=rows.length
+   out.insertAdjacentHTML('beforeend',rows.map(h=>{
+    const start=Math.max(0,normText(h.text).indexOf(normText(q.value).split(' ')[0])-24)
+    return card(head(esc(h.label),action('定位','locateMessage('+[h.p,h.j,h.k].join(',')+')'))+info(esc(h.author))+'<p style="overflow-wrap:anywhere">'+(start?'…':'')+esc(h.text.slice(start,start+130))+(h.text.length>start+130?'…':'')+'</p>')
+   }).join(''))
+   if(hits.length>pos){
+    out.insertAdjacentHTML('beforeend','<button class="chip nextPage">显示更多</button>')
+    out.querySelector('.nextPage').onclick=more
+   }
+  }
+  more()
+ }
+ q.oninput=()=>{clearTimeout(timer);timer=setTimeout(update,160)}
+ s.onchange=update
+ update()
+}
+function locateMessage(p,j,k){
+ jump(p,j)
+ const el=feed.querySelectorAll('.msg')[k]
+ el?.scrollIntoView({block:'center'})
+ el?.animate?.([{background:'#edeaff'},{background:'transparent'}],{duration:2400})
+}
+
+function skillText(filename,raw){
+ let body=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim()
+ if(!/\.(md|txt)$/i.test(filename)||!body||/[\0\uFFFD]/.test(body))throw Error('需要非空 UTF-8 Markdown 或文本')
+ let name=filename.replace(/\.[^.]+$/,'')
+ const header=body.match(/^---\n([\s\S]*?)\n---(?:\n|$)/)
+ if(header){
+  const title=header[1].match(/^name:\s*([^\n]+)/m)
+  if(title)name=title[1].trim().replace(/^['"]|['"]$/g,'')
+  body=body.slice(header[0].length).trim()
+ }
+ if(!body||!name.trim()||name.length>100)throw Error('请检查名称和正文')
+ return {name,body}
+}
+function batchSkills(){
+ modal('导入 Skill',note('选择最多 20 个 .md 或 .txt 文件，每个不超过 200 KB。先审阅再勾选，保存后需手动挂载到 Bot。')+'<input type=file accept=".md,.txt" multiple><div id=skillPreview></div>','settings(3)')
+ const input=panel.querySelector('input'),out=$('#skillPreview')
+ input.onchange=async()=>{
+  out.innerHTML=''
+  const files=Array.from(input.files)
+  if(files.length>20)return alert('每批最多 20 个文件')
+  input.disabled=true
+  const pool=[...config.skills],items=[]
+  for(const file of files){
+   try{
+    if(file.size>200000)throw Error('超过 200 KB')
+    const item=skillText(file.name,await file.text())
+    if(pool.some(s=>normText(s.name)===normText(item.name)||s.body.trim()===item.body))throw Error('重名或指令重复，已跳过')
+    pool.push(item)
+    items.push(item)
+    out.insertAdjacentHTML('beforeend',card(sw('pick'+(items.length-1),esc(item.name),false)+'<details><summary>查看指令</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(item.body)+'</p></details>'))
+   }catch(e){out.insertAdjacentHTML('beforeend',info(esc(file.name)+' · '+esc(e.message)))}
+  }
+  input.disabled=false
+  if(items.length){
+   out.insertAdjacentHTML('beforeend','<button class=dark>导入所选</button>')
+   out.querySelector('button').onclick=()=>{
+    const chosen=items.filter((_,i)=>out.querySelector('[name=pick'+i+']').checked)
+    if(!chosen.length)return alert('请先勾选技能')
+    config.skills.push(...chosen);persist();settings(3)
+   }
+  }
+ }
+}
+function memoryWrite(v,back,edit=-1){
+ const name=v.name.trim(),topic=(v.topic||'').trim(),who=String(v.who)
+ const same=config.mem.map((m,k)=>({m,k})).filter(({m,k})=>k!==edit&&+m.who===+who)
+ if(same.some(({m})=>normText(m.name)===normText(name)))return fail('该归属下已有相同记忆')
+ const item={name,topic,who,created:config.mem[edit]?.created||Date.now(),updated:Date.now()}
+ const matches=topic?same.filter(({m})=>normText(m.topic)===normText(topic)):[]
+ const apply=replace=>{
+  if(edit<0)config.mem.push(item);else config.mem[edit]=item
+  if(replace)for(const {k} of matches.reverse())config.mem.splice(k,1)
+ }
+ if(!matches.length){apply(false);return ()=>memories(back)}
+ modal('核对同主题记忆',note(esc(people[+who-1]||'我')+' · '+esc(topic))+
+ matches.map(({m})=>card('<b>已有记录</b><p>'+esc(m.name)+'</p>')).join('')+
+ card('<b>新内容</b><p>'+esc(name)+'</p>')+
+ '<div class="row wrap"><button id=keepOld>取消更改</button><button id=keepBoth>保留两者</button><button class=dark id=replaceOld>替换上述旧记录</button></div>')
+ $('#keepOld').onclick=()=>memories(back)
+ for(const [key,replace] of [['#keepBoth',false],['#replaceOld',true]])$(key).onclick=()=>{
+  apply(replace);persist();memories(back)
+ }
+ return false
+}
+function editMemory(j,i){
+ const m=config.mem[j]
+ modal('编辑记忆',form(field('name','记忆内容',m.name,'area')+field('topic','主题（可选）',m.topic)+field('who','归属',+m.who,['我的记忆',...people]),v=>memoryWrite(v,i,j)),'memories('+i+')')
 }

@@ -82,5 +82,43 @@ vm.runInContext(`(async()=>{
  archiveDialog(true)
  assert.match(panel.innerHTML,/选择备份文件/)
  assert(!snapshot(true).includes('备份密码'))
+ assert.equal(historyHits('临时文字','c0').length,1)
+ assert.equal(historyHits('临时文字','bots').length,0)
+ assert.equal(historyHits('答复','analysis').length,1)
+ assert.equal(historyHits('@her 继续','r0').length,1)
+ assert.equal(historyHits('截图','r0').length,1)
+ assert.equal(historyHits('群聊','c0').length,0)
+ const imported=skillText('SKILL.md','---\\nname: 顾问\\n---\\n谨慎分析')
+ assert.equal(imported.name,'顾问')
+ assert.equal(imported.body,'谨慎分析')
+ assert.throws(()=>skillText('test.exe','foo'))
+ assert.throws(()=>skillText('bad.md',''))
+ skill();const count=config.skills.length;assert.equal(commit({name:config.skills[0].name,body:"不同正文"}),false);assert.equal(commit({name:"新名称",body:config.skills[0].body}),false);assert.equal(config.skills.length,count)
+ settings(3)
+ assert.match(panel.innerHTML,/批量导入/)
+ const prevQuery=document.querySelector;document.querySelector=k=>k==="#models"?{}:prevQuery(k)
+ agent(-1,false,0)
+ assert.match(panel.innerHTML,/HER 副本/)
+ document.querySelector=prevQuery
+ config.me={bio:'个人资料样例'}
+ config.people[0]={notes:'联系人样例'}
+ Object.assign(config.agents[0],{profile:false,contact:false,memory:false,history:false})
+ const limited=prepare(0,logs[0],'当轮问题',[],0,false)
+ for(const secret of ['个人资料样例','联系人样例','测试偏好','临时文字','见面'])assert(!limited.includes(secret))
+ assert(limited.includes('当轮问题'))
+ const buttons={}
+ const originalQuery=document.querySelector
+ document.querySelector=k=>buttons[k]??={}
+ config.mem=[{who:'1',topic:'饮食',name:'吃辣'},{who:'2',topic:'饮食',name:'吃辣'}]
+ const candidate={who:'1',topic:'饮食',name:'不吃辣'}
+ assert.equal(memoryWrite(candidate,0),false)
+ assert.equal(config.mem.length,2)
+ buttons['#replaceOld'].onclick()
+ assert.equal(config.mem.filter(m=>+m.who===1)[0].name,'不吃辣')
+ assert.equal(config.mem.filter(m=>+m.who===2)[0].name,'吃辣')
+ assert.equal(memoryWrite(candidate,0),false)
+ assert.equal(config.mem.length,2)
+ document.querySelector=originalQuery
+ await pending
  console.log('Frontend bindings passed')
 })()`,c).catch(e=>{console.error(e);process.exitCode=1})
