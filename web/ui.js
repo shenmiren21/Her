@@ -76,7 +76,7 @@ function space(i){
  modal(labels[i],info(i==2?'Bot 会话与提交的聊天片段。已保存会话的截图保存在本机。':'按创建顺序排列，最近的在前。')+listSearch(rows))
 }
 function insight(i){if(!people.length)return space(1);let list=logs.filter((l,j)=>linked[j]===i),n=list.flat().filter(a=>a[0]<0).length
- modal('关系洞察',field('who','选择联系人',i,people)+card(head('已关联会话','<span class=tag>本地统计</span>')+'<div class=number>'+list.length+' 次</div>'+info('共提交 '+n+' 条消息或截图。')+'<div class=bar><div style="width:'+100*list.length/logs.length+'%"></div></div>'+info('占全部分析会话的 '+Math.round(100*list.length/logs.length)+'%'))+card('<b>关系变化</b><p>尚无经过确认的双方消息与时间，暂时无法判断互动趋势。</p>'+smallBtn('person','contact('+i+')','查看联系人')),'space(1)')
+ modal('关系洞察',field('who','选择联系人',i,people)+card(head('已关联会话','<span class=tag>本地统计</span>')+'<div class=number>'+list.length+' 次</div>'+info('共提交 '+n+' 条消息或截图。')+'<div class=bar><div style="width:'+100*list.length/Math.max(1,logs.length)+'%"></div></div>'+info('占全部分析会话的 '+Math.round(100*list.length/Math.max(1,logs.length))+'%'))+trendCard(i),'space(1)')
  panel.querySelector('select').onchange=e=>insight(+e.target.value)}
 function memories(i){modal('长期记忆',form(card(field('name','新增已确认的记忆','','area')+field('who','归属',i+1,['我的记忆',...people])),v=>{config.mem.push(v);return ()=>memories(i)},'添加记忆')+config.mem.map((m,j)=>i<0||+m.who===i+1?card(head(esc(people[m.who-1]||'我'),action('删除','removeMem('+j+','+i+')','danger'))+'<p>'+esc(m.name)+'</p>'):'').join(''))}
 function removeMem(j,i){if(confirm('删除这条记忆？')){config.mem.splice(j,1);persist();memories(i)}}

@@ -1,14 +1,14 @@
 // Exercise the original scripts with in-memory Wails bindings and no gateway.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const html=fs.readFileSync('web/index.html','utf8')
-const el={classList:{remove(){},toggle(){}},focus(){},appendChild(){return el},close(){},querySelector(){return el},querySelectorAll(){return []},insertAdjacentHTML(){},showModal(){}}
+const el={open:true,contains(){return true},addEventListener(){},removeEventListener(){},classList:{remove(){},toggle(){}},focus(){},appendChild(){return el},close(){},querySelector(){return el},querySelectorAll(){return []},insertAdjacentHTML(){},showModal(){}}
 const calls=[],handlers={},writes=[]
 const bindings={Load:async()=>'',Save:async raw=>writes.push(JSON.parse(raw)),Chat:async(id,q)=>{
  calls.push(JSON.parse(q))
  handlers['her:'+id]('答')
  return '答复\n建议回复：好的'
 }}
-const c=vm.createContext({console,document:{body:el,createElement:()=>el,querySelector:()=>el,querySelectorAll:()=>[]},msg:{},app:{},files:{},feed:el,dlg:el,
+const c=vm.createContext({console,URL:{revokeObjectURL(){}},attached:{},document:{body:el,createElement:()=>el,querySelector:()=>el,querySelectorAll:()=>[]},msg:{focus(){}},app:{},files:{},feed:el,dlg:el,
  window:{addEventListener(){},go:{main:{App:bindings}},runtime:{EventsOn(k,f){handlers[k]=f;return ()=>delete handlers[k]}}},
  alert(e){throw Error(e)},assert,calls,writes})
 for(const script of [html.split('<script>')[1].split('</script>')[0],...['ui','desktop'].map(n=>fs.readFileSync('web/'+n+'.js','utf8'))]) vm.runInContext(script,c)
@@ -25,6 +25,30 @@ vm.runInContext(`(async()=>{
  bindPerson(0)
  await pending
  assert.equal(writes.at(-1).logs[0][1][1],'答复\\n建议回复：好的')
+ await memoryDraft(0)
+ assert.equal(config.mem.length,0)
+ assert.match(panel.innerHTML,/确认记忆/)
+ commit({name:'测试偏好'})
+ assert.equal(config.mem[0].who,'1')
+ config.events=[{person:'0',date:'2026-12-11',name:'见面'},{person:'1',date:'2026-12-10',name:'其他联系人隐私'},{person:'0',date:'2026-12-01',name:'约定'}]
+ await compareEvents(0)
+ assert.deepEqual(JSON.parse(calls.at(-1).messages[1].content).map(e=>e.name),['约定','见面'])
+ assert(!prepare(0,[],'另一人',[],1,false).includes('测试偏好'))
+ assert.throws(()=>taskPayload('测试','', ['fake']),/图片输入/)
+ config.services[0].vision=true
+ assert.equal(JSON.parse(taskPayload('测试','',['fake'])).messages[1].content[1].image_url.url,'fake')
+ photos=['blob:test']
+ const realReader=asData
+ asData=async()=> 'data:image/png;base64,AA=='
+ msg.value='我的问题'
+ await readPhotos()
+ assert.equal(photos.length,1)
+ assert.match(panel.innerHTML,/校对聊天记录/)
+ panel.onsubmit({preventDefault(){},target:{elements:{draft:{value:'已校对'}}}})
+ assert.equal(photos.length,0)
+ assert.match(msg.value,/我的问题.*已校对/s)
+ asData=realReader
+ calls.splice(1)
  go(1,0)
  msg.value='群聊'
  await send()
@@ -34,6 +58,12 @@ vm.runInContext(`(async()=>{
  await send()
  assert.equal(calls.length,5)
  assert.equal(writes.at(-1).rooms[0].log.length,6)
+ await summarizeRound(3)
+ const packet=JSON.parse(calls.at(-1).messages[1].content)
+ assert.equal(packet.views.length,3)
+ assert.equal(packet.question,'群聊')
+ assert(!JSON.stringify(packet).includes('@HER'))
+ assert.equal(roundData(rooms[0].log,5).views.length,1)
  const pics=['data:image/png;base64,AA==']
  rooms[0].log.push([-1,'截图',pics])
  const old=api().Save
