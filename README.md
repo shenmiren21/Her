@@ -1,30 +1,27 @@
-# HER · 私人沟通顾问
+# HER Desktop
 
-[产品需求文档](docs/HER_PRD_V1.0.md) · 第一轮本机开发版
+Wails v2 + Go + 原生 HTML/CSS/JS。采用 WebView2（Windows）或 WKWebView（macOS）。无 Python 服务、账号系统、监听端口或云数据库。原型页面通过 Wails 绑定与 Go 通信。
 
-## Windows 快速启动
+## 本地使用
 
-安装 Python 3.12，在仓库根目录打开 PowerShell，运行
+1. 启动本机 Magpie，提供 OpenAI 兼容的 GET /v1/models 和 POST /v1/chat/completions。HER 只访问 http://127.0.0.1:3425/v1，不跟随重定向。若需认证，启动 HER 前设置环境变量 MAGPIE_API_KEY。
+2. 从齿轮进入「模型与接口 → 新增模型」，拉取或手动填写模型 ID，点选默认模型并「添加并使用」。测试连接只验证模型列表。上传截图前须选择支持图像输入的模型，并勾选「支持图片输入」。
+3. 首页默认临时分析。关联联系人后保存，或先建联系人再新建分析。Bot 页支持私聊、群聊、@ 指定角色。不同成员使用本轮开始前的同一份群内历史，独立发起 SSE 请求。再次点发送位置的停止键可取消当前批次。
+4. 在「空间 → Bot 管理」设置角色、模型与 Skill。未绑定模型的角色使用默认模型。Skill 仅作为文本指令。没有自动执行系统命令的能力。
 
-```powershell
-.\start.ps1
-```
+## 构建与测试
 
-启动脚本会创建虚拟环境、安装依赖并提示输入本机登录密码、可信的 HTTPS 服务地址（含版本路径）、模型 ID 和 API Key。密码使用至少 8 位无空格 ASCII 字符。模型服务须兼容 OpenAI Chat Completions。留空服务地址可仅查看 UI。不要把密钥放进 URL、聊天消息或代码。
+使用 Go 1.24.5 或兼容版本。前端内嵌，不依赖 npm、前端构建服务器或额外安装 Wails CLI。
 
-- [文字对话](http://127.0.0.1:8000/chat.html) 使用服务端模型配置。浏览器登录用户名为 her，密码为启动时设置的本机密码。默认临时提问只发本次文字。取消勾选后进入单一私人会话，最近 6 轮随新问题一起发送给服务商，显示最近 50 轮。失败不会保存。
-- [原型首页](http://127.0.0.1:8000/) 保留原有截图、Bot 和空间演示。演示回复和浏览器存储独立于文字对话。模型设置表单不会修改服务端配置。
+- Windows 安装 WebView2 Runtime，在项目目录执行 PowerShell 脚本 ./build.ps1 生成 build/bin/HER.exe。
+- macOS 安装 Xcode Command Line Tools，运行 bash build-mac.sh，在本机架构上生成 build/bin/HER.dmg。采用本机临时签名，未做 Apple 公证。
+- go test ./... 验证 SQLite、附件及模拟 SSE。node tests/frontend.cjs 验证绑定交互，不需要真实密钥。
 
-停止服务请按 Ctrl+C。仅绑定本机回环地址，禁止直接暴露到公网。HTTP Basic 仅用于本机 API，静态资源公开可读。浏览器可能缓存登录信息。数据库 data/her.sqlite 未加密，临时问题仍会发送至配置的模型提供商。请先用合成数据测试。正式的联系人隔离、截图识别、流式输出、群聊推理与手机访问尚未接入。
+## 数据边界
 
-## 手动运行与测试
+Windows 使用 %LOCALAPPDATA%/HER，macOS 使用 ~/Library/Application Support/HER。her.db 使用 modernc.org/sqlite，消息按会话和顺序存储。其余配置、联系人及角色等保存在版本化 JSON 状态中。截图保存在 screenshots 目录，以内容摘要去重。清空会话后清理无引用截图。JSON 导出不含截图。完整迁移请先退出程序再备份整个数据目录。旧版 Python 库和网页浏览器数据没有自动迁移。
 
-使用 Python 3.12 安装 requirements.txt，设置 HER_PASSWORD、HER_BASE_URL、HER_MODEL 和 HER_API_KEY 环境变量。HER_DB 可覆盖数据库路径。
-
-```sh
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m uvicorn app:app --host 127.0.0.1 --port 8000
-```
-
-自动化测试使用临时 SQLite 数据库和模拟模型响应，不需要 API Key。
+- 数据未加密。使用合成数据试运行。模型可能经由 Magpie 转发至云服务。临时分析跳过 HER 持久化，不能控制网关日志或第三方留存。
+- 已授权的对话可能包含个人资料、同一联系人的历史分析、记忆和事件。群聊可读取群内历史，不读取角色私聊。图片仅随当前问题发送。
+- 当前版本保存时会重写消息集合、启动时载入全部附件，适用于小规模开发测试。每张图上限 16 MiB。模型上下文过长时请开启新会话。视觉分析基于模型能力，尚无独立 OCR 校正、去重或自动学习。
+- 本次范围为桌面实现，iOS 留待后续。docs/HER_PRD_V1.0.md 记录原始产品需求，其中 Web/PWA 发布、登录和服务端存储部分以本次桌面设计为准。

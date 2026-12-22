@@ -1,0 +1,9 @@
+{
+  "name": "HER",
+  "outputfilename": "HER",
+  "frontend:dir": "web",
+  "frontend:install": "",
+  "frontend:build": "",
+  "author": {"name":"HER"},
+  "info": {"productName":"HER","productVersion":"0.1.0"}
+}

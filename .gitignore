@@ -1,5 +1,7 @@
-data/
+build/
 .env*
-.venv/
-__pycache__/
-*.sqlite*
+*.db*
+*.exe
+*.dmg
+web/wailsjs/
+.DS_Store
