@@ -25,8 +25,14 @@ type App struct {
 	jobs  map[string]context.CancelFunc
 }
 
-func (a *App) Load() (string, error)     { return a.store.load() }
-func (a *App) Save(data string) error    { return a.store.save(data) }
+func (a *App) Load() (string, error) { return a.store.load() }
+func (a *App) Save(data string) ([]string, error) {
+	refs := []string{}
+	if err := a.store.saveWithRefs(data, &refs); err != nil {
+		return nil, err
+	}
+	return refs, nil
+}
 func (a *App) Models() ([]string, error) { return models(a.ctx) }
 func (a *App) Cancel(id string) {
 	a.mu.Lock()
@@ -59,7 +65,7 @@ func main() {
 	a := &App{store: db, jobs: make(map[string]context.CancelFunc)}
 	ui, _ := fs.Sub(assets, "web")
 	err = wails.Run(&options.App{Title: "HER", Width: 1180, Height: 820, MinWidth: 540, MinHeight: 560,
-		AssetServer: &assetserver.Options{Assets: ui},
+		AssetServer: &assetserver.Options{Assets: ui, Handler: db},
 		OnStartup:   func(ctx context.Context) { a.ctx = ctx }, Bind: []interface{}{a},
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "d0f78c8e-514f-4ff9-92ec-17b24dd719ef"}})
 	if err != nil {

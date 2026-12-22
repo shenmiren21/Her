@@ -34,6 +34,14 @@ vm.runInContext(`(async()=>{
  await send()
  assert.equal(calls.length,5)
  assert.equal(writes.at(-1).rooms[0].log.length,6)
+ const pics=['data:image/png;base64,AA==']
+ rooms[0].log.push([-1,'截图',pics])
+ const old=api().Save
+ api().Save=async raw=>{await old(raw);return ['/screenshots/'+'a'.repeat(64)]}
+ await persist()
+ api().Save=old
+ await persist()
+ assert.equal(writes.at(-1).rooms[0].log.at(-1)[2][0],'/screenshots/'+'a'.repeat(64))
  go(2)
  settings(0)
  assert.match(panel.innerHTML,/Magpie/)

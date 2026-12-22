@@ -45,6 +45,9 @@ func openStorage(root string) (*storage, error) {
 var imageName = regexp.MustCompile("^[a-f0-9]{64}$")
 
 func (s *storage) storeImage(uri string) (string, error) {
+	if key, ok := strings.CutPrefix(uri, shotPrefix); ok && imageName.MatchString(key) {
+		return key, nil
+	}
 	_, payload, ok := strings.Cut(uri, ",")
 	if !ok || len(payload) > 24<<20 {
 		return "", errors.New("截图格式或大小无效")
@@ -52,6 +55,9 @@ func (s *storage) storeImage(uri string) (string, error) {
 	data, e := base64.StdEncoding.DecodeString(payload)
 	if e != nil {
 		return "", e
+	}
+	if len(data) > 16<<20 {
+		return "", errors.New("截图超过 16 MiB")
 	}
 	switch http.DetectContentType(data) {
 	case "image/png", "image/jpeg", "image/webp", "image/gif":
@@ -113,6 +119,9 @@ func threads(d record, visit func(string, int, []any) ([]any, error)) error {
 	return nil
 }
 func (s *storage) save(raw string) error {
+	return s.saveWithRefs(raw, nil)
+}
+func (s *storage) saveWithRefs(raw string, added *[]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var d record
@@ -124,11 +133,20 @@ func (s *storage) save(raw string) error {
 		return e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec("DELETE FROM messages"); e != nil {
-		return e
+	for _, ch := range []string{"logs", "rooms"} {
+		items, ok := d[ch].([]any)
+		if !ok {
+			return errors.New("invalid collection")
+		}
+		if _, e = tx.Exec("DELETE FROM messages WHERE channel=? AND thread>=?", ch, len(items)); e != nil {
+			return e
+		}
 	}
 	keep := map[string]bool{}
 	e = threads(d, func(ch string, i int, rows []any) ([]any, error) {
+		if _, err := tx.Exec("DELETE FROM messages WHERE channel=? AND thread=? AND seq>=?", ch, i, len(rows)); err != nil {
+			return nil, err
+		}
 		for seq, r := range rows {
 			m, ok := r.([]any)
 			if !ok || len(m) < 2 {
@@ -143,14 +161,38 @@ func (s *storage) save(raw string) error {
 					if err != nil {
 						return nil, err
 					}
+					if added != nil && !strings.HasPrefix(uri, shotPrefix) {
+						*added = append(*added, shotPrefix+name)
+					}
 					names = append(names, name)
 					keep[name] = true
 				}
 			}
-			refs, _ := json.Marshal(names)
-			if _, err := tx.Exec("INSERT INTO messages VALUES(?,?,?,?,?,?)", ch, i, seq, m[0], m[1], string(refs)); err != nil {
-				return nil, err
+			if _, ok := m[0].(float64); !ok {
+				return nil, errors.New("invalid sender")
 			}
+			if _, ok := m[1].(string); !ok {
+				return nil, errors.New("invalid body")
+			}
+			if len(m) == 2 {
+				m = append(m, names)
+			} else {
+				m[2] = names
+			}
+			rows[seq] = m
+		}
+		batch, err := json.Marshal(rows)
+		if err != nil {
+			return nil, err
+		}
+		_, err = tx.Exec(`INSERT INTO messages(channel,thread,seq,sender,body,images)
+ SELECT ?,?,key,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]')
+ FROM json_each(?) WHERE true
+ ON CONFLICT(channel,thread,seq) DO UPDATE SET
+ sender=excluded.sender,body=excluded.body,images=excluded.images
+ WHERE messages.sender<>excluded.sender OR messages.body<>excluded.body OR messages.images<>excluded.images`, ch, i, string(batch))
+		if err != nil {
+			return nil, err
 		}
 		return []any{}, nil
 	})
@@ -211,11 +253,7 @@ func (s *storage) load() (string, error) {
 				if !imageName.MatchString(name) {
 					return nil, errors.New("invalid screenshot key")
 				}
-				b, e := os.ReadFile(filepath.Join(s.dir, name))
-				if e != nil {
-					return nil, e
-				}
-				images = append(images, "data:"+http.DetectContentType(b)+";base64,"+base64.StdEncoding.EncodeToString(b))
+				images = append(images, shotPrefix+name)
 			}
 			arr = append(arr, []any{sender, text, images})
 		}
@@ -226,4 +264,37 @@ func (s *storage) load() (string, error) {
 	}
 	result, e := json.Marshal(d)
 	return string(result), e
+}
+
+const shotPrefix = "/screenshots/"
+
+func (s *storage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key, ok := strings.CutPrefix(r.URL.Path, shotPrefix)
+	if !ok || !imageName.MatchString(key) || r.Method != "GET" {
+		http.NotFound(w, r)
+		return
+	}
+	file := filepath.Join(s.dir, key)
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 16<<20 {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	var header [512]byte
+	n, err := f.Read(header[:])
+	mime := http.DetectContentType(header[:n])
+	if err != nil || !strings.HasPrefix(mime, "image/") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, key, info.ModTime(), f)
 }

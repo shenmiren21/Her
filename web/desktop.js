@@ -2,7 +2,20 @@ const api=()=>window.go.main.App
 let active=false, pending=Promise.resolve(),available=[],running=new Set()
 function persist(){
  const raw=snapshot(true)
- pending=pending.then(()=>api().Save(raw)).catch(e=>alert('未能保存到 SQLite：'+e))
+ // Match the Go traversal order and keep object references across queued saves.
+ const uploads=[]
+ for(const log of [...logs.slice(0,topics.length),...rooms.map(r=>r.log)]){
+  for(const [, ,images=[]] of log)images.forEach((url,i)=>{
+   if(url.startsWith('data:'))uploads.push({images,i,url})
+  })
+ }
+ pending=pending.then(async()=>{
+  const refs=await api().Save(raw)
+  if(refs?.length!==uploads.length)return
+  uploads.forEach(({images,i,url},j)=>{
+   if(images[i]===url)images[i]=refs[j]
+  })
+ }).catch(e=>alert('未能保存到 SQLite：'+e))
  return pending
 }
 async function discover(test=false){
