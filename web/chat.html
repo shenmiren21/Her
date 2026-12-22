@@ -1,0 +1,17 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>HER · 文字对话</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:780px;height:100dvh;display:flex;flex-direction:column;padding:18px;color:#23232c;font:16px/1.7 system-ui;background:radial-gradient(ellipse at top,#f0efff,white 60%)}
+header,form,aside{display:flex;align-items:center;gap:12px}header{flex-wrap:wrap}a{margin-left:auto;color:#6956bc;text-decoration:none}main{flex:1;overflow:auto}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0;background:#f3f3f7;width:fit-content;max-width:90%;padding:12px 18px;border-radius:20px}.q{margin-left:auto;background:#306be6;color:white}form{padding:10px;border-radius:24px;box-shadow:0 4px 24px #16204012;border:1px solid #eaeaf0;background:white}textarea{flex:1;min-width:0;font:inherit;border:none;resize:none}button{border:none;border-radius:24px;background:#23232b;color:white;font:inherit;padding:8px 16px}button:disabled{opacity:.4}small{color:#656579;padding:12px 0}output{color:#a13033}
+</style><header><img width=44 src=her.svg><b>HER · 文字对话</b><a href="/">返回演示版</a></header>
+<aside><label><input type=checkbox checked id=temp> 临时提问</label></aside>
+<small id=hint></small><main></main><output role=status></output>
+<form><textarea required maxlength=12000 placeholder="输入想咨询的内容" aria-label="消息"></textarea><button>发送</button></form>
+<script>
+const $=s=>document.querySelector(s),box=$('main'),input=$('textarea'),temp=$('#temp'),statusEl=$('output')
+function add(text,cls=''){const p=document.createElement('p');p.textContent=text;p.className=cls;box.append(p);box.scrollTop=box.scrollHeight}
+async function request(url,options){let r=await fetch(url,{cache:'no-store',...options}),v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:'请求失败');return v}
+async function run(fn){$('button').disabled=temp.disabled=input.disabled=true;statusEl.textContent='请求中…';try{await fn();statusEl.textContent=''}catch(e){statusEl.textContent=e.message}finally{$('button').disabled=temp.disabled=input.disabled=false}}
+temp.onchange=()=>run(async()=>{box.replaceChildren();$('#hint').textContent=temp.checked?'每次只发送当前问题给模型服务，不读取历史，不写入本地数据库。':'单一私人会话。保存到 SQLite，最近 6 轮随问题发送给模型服务。请勿混用不同联系人资料。';if(!temp.checked)for(let r of await request('/api/history')){add(r.question,'q');add(r.answer)}})
+temp.onchange()
+$('form').onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;run(async()=>{let r=await request('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,temporary:temp.checked})});add(text,'q');add(r.answer);input.value=''})}
+</script></html>
