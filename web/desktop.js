@@ -11,11 +11,12 @@ function persist(){
  }
  pending=pending.then(async()=>{
   const refs=await api().Save(raw)
-  if(refs?.length!==uploads.length)return
+  if(refs?.length!==uploads.length)return true
   uploads.forEach(({images,i,url},j)=>{
    if(images[i]===url)images[i]=refs[j]
   })
- }).catch(e=>alert('未能保存到 SQLite：'+e))
+  return true
+ }).catch(e=>{alert('未能保存到 SQLite：'+e);return false})
  return pending
 }
 async function discover(test=false){
@@ -207,4 +208,37 @@ function extraActions(r,log,k){
  if(!r&&sender<0&&body&&linked[id]>=0&&+config.prefs.memory!==2)return smallBtn('heart','memoryDraft('+k+')','提取记忆')
  if(r&&sender>=0&&log[k-1]?.[0]>=0&&!(log[k+1]?.[0]>=0)&&roundData(log,k).views.length>1)return smallBtn('star','summarizeRound('+k+')','汇总本轮观点')
  return ''
+}
+
+function archiveDialog(recover){
+ const title=recover?'恢复完整备份':'创建加密备份'
+ const warn=recover?'仅打开你自己创建的可信文件。恢复会替换当前资料和设置，清除未保存的临时分析及草稿。替换前会用输入的密码自动备份当前归档。':'备份密码至少 10 个字符，遗失后无法找回。密码只保护备份文件。'
+ const password=(name,label)=>'<label>'+label+'<input name="'+name+'" type="password" autocomplete="new-password" minlength="10" required></label>'
+ modal(title,note(warn)+'<form>'+password('secret','备份密码')+(recover?'':password('repeat','再次输入密码'))+'<button class=dark>'+(recover?'选择备份文件':'选择保存位置')+'</button></form>','settings(9)')
+ const f=panel.querySelector('form')
+ f.onsubmit=async e=>{
+  e.preventDefault()
+  if(active)return
+  const pw=f.elements.secret.value
+  if(Array.from(pw).length<10)return alert('密码至少 10 个字符')
+  if(!recover&&pw!==f.elements.repeat.value)return alert('两次输入的密码不一致')
+  if(recover&&!confirm('确定用备份替换当前资料？临时分析及草稿会丢失。'))return
+  f.reset()
+  active=true
+  panel.oncancel=ev=>ev.preventDefault()
+  panel.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try{
+   if(!await persist())return
+   if(recover){
+    const safety=await api().RestoreFile(pw)
+    if(!safety)return
+    alert('已恢复。原数据的加密备份保存在：'+safety)
+    window.location.reload()
+   }else if(await api().BackupFile(pw)){
+    alert('加密备份已保存')
+    settings(9)
+   }
+  }catch(error){alert(String(error))}
+  finally{active=false;panel.oncancel=null;panel.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }
 }

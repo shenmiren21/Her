@@ -124,6 +124,9 @@ func (s *storage) save(raw string) error {
 func (s *storage) saveWithRefs(raw string, added *[]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(raw, added)
+}
+func (s *storage) saveLocked(raw string, added *[]string) error {
 	var d record
 	if json.Unmarshal([]byte(raw), &d) != nil || d["version"] != float64(5) {
 		return errors.New("invalid state")
@@ -220,6 +223,9 @@ func (s *storage) saveWithRefs(raw string, added *[]string) error {
 func (s *storage) load() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.loadLocked()
+}
+func (s *storage) loadLocked() (string, error) {
 	var raw string
 	e := s.db.QueryRow("SELECT value FROM local_state WHERE key='ui'").Scan(&raw)
 	if e == sql.ErrNoRows {

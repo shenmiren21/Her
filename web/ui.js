@@ -94,7 +94,7 @@ function settings(i){
  null,null,
  info('数据保存在本机应用目录，未加密。请使用示例资料，不要输入密钥或敏感信息。')+sw('hide','隐藏侧栏联系人与历史',p.hide)+info('隐藏只影响页面展示，无法替代访问控制。')][i-5]
  html+=form(note('模型请求仅通过本机 Magpie 网关发送。')+card(content),v=>Object.assign(p,v))}
- if(i==9)html+=info('管理本地对话记录与应用信息。')+'<h4>本地数据与关于</h4>'+card(head('<div><b>清空本地对话记录</b>'+info('仅删除本机聊天和分析历史，保留模型配置与档案。')+'</div>',action('清空会话','clearChats()','danger'))+'<hr>'+info('HER · 桌面版，文字与配置保存在本机应用目录。'))+card(head('数据管理',smallBtn('cube','backup()','导出备份'))+info('导出的 JSON 为明文，不包含截图。')+smallBtn('person','settings(8)','隐私与安全'))
+ if(i==9)html+=info('管理本地对话记录与应用信息。')+'<h4>本地数据与关于</h4>'+card(head('<div><b>清空本地对话记录</b>'+info('仅删除本机聊天和分析历史，保留模型配置与档案。')+'</div>',action('清空会话','clearChats()','danger'))+'<hr>'+info('HER · 桌面版，文字与配置保存在本机应用目录。'))+card(head('完整备份与恢复')+info('加密保存已归档的聊天、截图、联系人、记忆和设置。临时分析不包含在内。')+'<div class="row wrap">'+action('加密备份','archiveDialog(false)','dark')+action('恢复备份','archiveDialog(true)')+'</div><hr>'+head('文字副本',smallBtn('cube','backup()','导出 JSON'))+info('导出的 JSON 为明文，不包含截图。')+smallBtn('person','settings(8)','隐私与安全'))
  const core=[0,4,9].includes(i)
  modal(menu?'系统设置':views[i],html,core?'':i==5?'settings(0)':i==8?'settings(9)':'',core?i:-1,menu)
 }
