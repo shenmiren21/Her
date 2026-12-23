@@ -48,7 +48,7 @@ function submitForm(e){e.preventDefault();const f=e.target,d=Object.fromEntries(
  const result=commit(d);if(result===false)return;persist();refresh();panel.close();if(typeof result=='function')result()
 }
 function fail(t){$('#panel .err').textContent=t;return false}
-function refresh(){let text=$('#msg')?.value;render();if(text&&$('#msg'))msg.value=text;if(photos.length&&$('#attached'))add([])}
+function refresh(){let text=$('#msg')?.value;render();if(text&&$('#msg')){msg.value=text;msg.oninput()}if(photos.length&&$('#attached'))add([])}
 function render(){
  document.body.classList.toggle('large',!!config.prefs.large);document.body.classList.toggle('plain',!!config.prefs.plain)
  baseRender()

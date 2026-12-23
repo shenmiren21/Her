@@ -143,7 +143,27 @@ function unlockUI(){
  document.querySelectorAll('[data-lock]').forEach(el=>{el.disabled=false;delete el.dataset.lock})
  paintSend($('#app [aria-label="停止生成"]'),false)
 }
-function analysisBody(i,s,waiting){
+const expandedResponses=new WeakSet()
+function toggleResponse(button,k){
+ const row=(page===1?room().log:logs[id])[k]
+ const open=button.getAttribute('aria-expanded')!=='true'
+ if(open)expandedResponses.add(row)
+ else expandedResponses.delete(row)
+ button.setAttribute('aria-expanded',String(open))
+ button.firstChild.textContent=open?'收起分析':'展开分析'
+}
+function disclosure(row,k){
+ const open=expandedResponses.has(row)
+ return '<button class="fold-response" aria-controls="response-'+k+'" aria-expanded="'+open+'" onclick="toggleResponse(this,'+k+')">'+(open?'收起分析':'展开分析')+icon('back')+'</button>'
+}
+function lengthy(text){return text.length>100||text.split('\n').length>3}
+function botResponse(i,s,row,k){
+ const waiting=waitingRows.has(row)
+ const fold=!waiting&&!s.startsWith('请求失败：')&&lengthy(s)
+ return '<div class=row>'+av(i)+esc(bots[i])+'</div>'+(fold?disclosure(row,k):'')+
+ '<div class=bubble id="response-'+k+'">'+(waiting?thinkingDots:esc(s))+'</div>'
+}
+function analysisBody(i,s,waiting,row,k){
  const heading='<h3 class="analysis-title">'+esc(bots[i])+' 的分析</h3>'
  if(waiting)return heading+'<div class="bodytext">'+thinkingDots+'</div>'
  if(s.startsWith('请求失败：'))return '<h3>'+esc(bots[i])+'</h3><p class=failed-response role=alert>'+esc(s)+'</p>'
@@ -153,8 +173,9 @@ function analysisBody(i,s,waiting){
  const answer=hasReply?parts.pop().trim():s
  const intro=hasReply?parts.join('\n').trim():''
  const actions='<div class=reply-actions>'+smallBtn('copy','copyText(this)','复制')+smallBtn('heart','saveStar(this)','收藏')+'</div>'
- return heading+(intro?'<div class=bodytext>'+esc(intro)+'</div>':'')+
- (hasReply?'<div class="box suggestion"><b>建议回复</b><p>'+esc(answer)+'</p>'+actions+'</div>':'<p class=bodytext>'+esc(answer)+'</p>'+actions)
+ const fold=row&&(intro||(!hasReply&&lengthy(s)))?disclosure(row,k):''
+ return heading+fold+(intro?'<div class=bodytext id="response-'+k+'">'+esc(intro)+'</div>':'')+
+ (hasReply?'<div class="box suggestion"><b>建议回复</b><p>'+esc(answer)+'</p>'+actions+'</div>':'<p class=bodytext id="response-'+k+'">'+esc(answer)+'</p>'+actions)
 }
 async function init(){
  try{
@@ -210,7 +231,7 @@ function readPhotos(){
    }catch{if(!confirm('部分行格式无法识别，是否直接保留原稿？'))return}
   }
   msg.value=[msg.value.trim(),draft].filter(Boolean).join('\n\n')
-  photos.forEach(u=>URL.revokeObjectURL(u));photos=[];add([]);panel.close();msg.focus()
+  photos.forEach(u=>URL.revokeObjectURL(u));photos=[];add([]);panel.close();msg.oninput();msg.focus()
  }
  },original)
 }

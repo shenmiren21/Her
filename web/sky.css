@@ -116,3 +116,17 @@
  .space-home h2{font-size:20px;margin:10px 0 16px}
 }
 @media(prefers-reduced-motion:reduce){.fy .space-home .tile{transition:none;transform:none}}
+
+.fy .compose:not(.landing)>.box{flex-wrap:wrap;align-items:flex-end;gap:5px;padding:7px 9px}
+.fy .compose:not(.landing) #msg{flex:1 1 0;width:0;min-height:38px;margin:0;overflow-y:auto;scrollbar-width:thin}
+.fy .compose:not(.landing) .circle{flex:0 0 38px;height:38px;margin:0;padding:0}
+.fy .compose:not(.landing) .mention{order:1;font-size:17px}
+.fy .compose:not(.landing) .circle:not(.dark):hover{background:#f2f3f7}
+.fy .fold-response{font-size:13px;color:#55647d;padding:5px 9px;gap:4px;margin:5px 0;border-radius:12px;background:#f3f5fa}
+.fy .fold-response:hover{background:#e7ecf6}
+.fold-response svg{width:15px;height:15px;transform:rotate(90deg)}
+.fold-response[aria-expanded=false] svg{transform:rotate(-90deg)}
+.msg .fold-response[aria-expanded=false]+div.bodytext{display:none}
+.msg .fold-response[aria-expanded=false]+:is(.bubble,p.bodytext){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#feed .msg:last-child{margin-bottom:10px}
+.compose:not(.landing) #msg::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -8,7 +8,7 @@ const bindings={Load:async()=>'',Save:async raw=>writes.push(JSON.parse(raw)),Ch
  handlers['her:'+id]('答')
  return '答复\n建议回复：好的'
 }}
-const c=vm.createContext({console,URL:{revokeObjectURL(){}},attached:{},document:{body:el,createElement:()=>el,querySelector:()=>el,querySelectorAll:()=>[]},msg:{focus(){}},app:{},files:{},feed:el,dlg:el,
+const c=vm.createContext({console,URL:{revokeObjectURL(){}},attached:{},document:{body:el,createElement:()=>el,querySelector:()=>el,querySelectorAll:()=>[]},msg:{style:{},scrollHeight:38,focus(){}},app:{},files:{},feed:el,dlg:el,
  window:{addEventListener(){},go:{main:{App:bindings}},runtime:{EventsOn(k,f){handlers[k]=f;return ()=>delete handlers[k]}}},
  alert(e){throw Error(e)},assert,calls,writes})
 for(const script of [html.split('<script>')[1].split('</script>')[0],...['ui','desktop'].map(n=>fs.readFileSync('web/'+n+'.js','utf8'))]) vm.runInContext(script,c)

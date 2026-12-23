@@ -86,3 +86,4 @@
   }
  })
 })()
+window.addEventListener('resize',()=>document.getElementById('msg')?.oninput?.())
