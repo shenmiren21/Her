@@ -50,7 +50,7 @@ function submitForm(e){e.preventDefault();const f=e.target,d=Object.fromEntries(
 function fail(t){$('#panel .err').textContent=t;return false}
 function refresh(){let text=$('#msg')?.value;render();if(text&&$('#msg')){msg.value=text;msg.oninput()}if(photos.length&&$('#attached'))add([])}
 function render(){
- document.body.classList.toggle('large',!!config.prefs.large);document.body.classList.toggle('plain',!!config.prefs.plain)
+ document.body.classList.toggle('large',!!config.prefs.large)
  baseRender()
  if(config.prefs.hide){let el=$('aside .persons');while(el&&el.tagName!='FOOTER'){let next=el.nextElementSibling;el.remove();el=next}}
  if(page==0&&id>=0)feed.querySelectorAll('.reply-actions').forEach(el=>{if(!saveFailed&&stars.includes(el.previousElementSibling.textContent))markDone(el.lastElementChild,'已收藏')})

@@ -1,17 +1,14 @@
 @import url("ferry.css") layer(ferry);
-.fy{font-size:var(--fy-font);color:var(--fy-ink);background:var(--fy-surface)}
+.fy{font-size:var(--fy-font);--fy-accent:#24252b;--fy-canvas:#f6f6fa;--fy-ink:#202127}
 .fy :is(button,input,select,textarea){font-family:inherit;accent-color:var(--fy-accent)}
 .fy button{font-weight:550;display:inline-flex;align-items:center;vertical-align:middle;gap:7px}
 .fy button:disabled{cursor:default}
 .fy button:not(.circle) svg{flex-shrink:0;stroke-width:1.8}
-.fy :is(aside,#panel .rail){background:var(--fy-canvas)}
 .fy :is(aside,.rail) button:not(.dark):hover{background:#e9e9ef}
-.fy :is(aside,.rail) button.on{background:#fff;box-shadow:0 1px 5px #22232b0a}
 .fy aside>button:not(.dark),.fy aside .dark,.fy .rail button{min-height:var(--fy-row);border-radius:12px}
 .fy :is(aside,article,.rail,#feed,textarea,.sky-options){scrollbar-width:thin;scrollbar-color:#c5c6ce transparent;overscroll-behavior:contain}
 .fy :is(#panel,#dlg){border:1px solid #ffffffad;border-radius:26px;box-shadow:0 20px 78px #15152b28}
 .fy :is(#panel,#dlg)::backdrop{background:#14152833;backdrop-filter:blur(10px)}
-.fy #panel{background:var(--fy-canvas)}
 .fy #panel header{padding:12px 18px;background:#ffffffef;backdrop-filter:blur(var(--fy-blur-bar));border-color:var(--fy-line);min-height:62px}
 .fy #panel header b{font-weight:600;overflow-wrap:anywhere}
 .fy #panel article{padding:var(--fy-pad)}
@@ -37,7 +34,7 @@
 .fy #panel :is(.row,.bot-actions,.end) :is(.chip,.dark,.danger){margin:0}
 .fy #panel :is(.chip,.dark) svg{width:16px;height:16px}
 .fy #panel .chip,.fy #dlg .chip{background:#fff;color:var(--fy-ink);border:1px solid var(--fy-line);box-shadow:0 2px 5px #11112006}
-.fy #panel .dark,.fy #dlg .dark,.fy aside .dark{background:var(--fy-accent);border:1px solid transparent;color:#fff}
+.fy #panel .dark,.fy #dlg .dark,.fy aside .dark{background:#24252b;border:1px solid transparent;color:#fff}
 .fy #panel .chip:hover,.fy #dlg .chip:hover{background:var(--fy-canvas)}
 .fy #panel .danger{color:var(--fy-danger);background:#fff3f3;border:1px solid #f3d5d6}
 .fy #panel .list,.fy #dlg .list{width:100%;justify-content:flex-start;text-align:left;min-height:var(--fy-row);border-bottom-color:var(--fy-line);padding:10px}
@@ -83,7 +80,7 @@
 /* Space uses the feed's available width, including when the sidebar is open. */
 .space-home{container-type:inline-size;padding:0 7px 18px}
 .space-home h2{display:flex;align-items:center;justify-content:space-between;margin:18px 0 22px;font-size:23px}
-.space-home h2 span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#676979;background:#f5f5f9;padding:4px 10px;border-radius:18px}
+.space-home h2 span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#59469f;background:#f1efff;padding:4px 10px;border-radius:18px}
 .space-home h2 svg{width:15px;height:15px}
 .space-home .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .fy .space-home .tile{
