@@ -25,7 +25,7 @@ panel.id='panel'
 let config={agent:0,services:[],bridges:[],skills:[{name:'对话分析',body:'区分已知事实、推测与其他解释。'},{name:'回复建议',body:'根据表达习惯，给出自然、尊重边界的回复。'}],agents:[{role:'私人顾问',skills:[0,1]},{role:'轻松表达',skills:[1]},{role:'沟通策略',skills:[0]}],mem:[],people:{},prefs:{},prompt:'结合已授权的对话，指出可能的误解。不要把推测当作事实。'}
 let drafts={},last='',mode=0
 const views=['模型与接口','','Bot 管理','Skill 管理','系统提示词','记忆与上下文','','','隐私与安全','数据与关于'],symbols=['cube','grid','bot','star','edit','heart','chart','pic','person','clock']
-function restore(d){if(!d||d.version!==5)return;config=d.config;people=d.people;profile=d.profile;bots=d.bots;rooms=d.rooms;logs=d.logs;topics=d.topics;stars=d.stars;linked.splice(0,linked.length,...d.linked)}
+function restore(d){if(!d||d.version!==5)return;config=d.config;people=d.people;profile=d.profile;bots=d.bots;rooms=d.rooms;logs=d.logs;topics=d.topics;stars=d.stars;linked.splice(0,linked.length,...d.linked);syncOwners()}
 function snapshot(disk=false){const strip=l=>disk?l:l.map(([who,text,imgs])=>[who,text||(imgs?.length?'[截图未保存]':''),[]]);return JSON.stringify({version:5,config,profile,bots,rooms:rooms.map(r=>({...r,log:strip(r.log)})),people,topics,logs:logs.slice(0,topics.length).map(strip),stars,linked:linked.slice(0,topics.length)})}
 const action=(l,f,c='chip',k='')=>btn(k,f,l,c),card=s=>'<div class=card>'+s+'</div>',info=s=>'<div class=info>'+s+'</div>',note=s=>'<div class=note>'+s+'</div>',head=(s,b='')=>'<div class=row><b>'+s+'</b><div class=end>'+b+'</div></div>',empty=t=>card(info(t)),field=(k,l,v='',type='',ph='')=>`<label>${l}${type=='area'?`<textarea name="${k}" placeholder="${ph}">${esc(v)}</textarea>`:Array.isArray(type)?`<select name="${k}">${type.map((t,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(v)}" placeholder="${ph}" maxlength="100" ${type}>`}</label>`,
 sw=(k,l,v)=>`<label class=switch>${l}<input type=checkbox class=fy-switch role=switch name="${k}" ${v?'checked':''}></label>`,
@@ -76,7 +76,7 @@ function contextView(){let p=linked[id],log=logs[id]||[]
 
 function jump(p,i=-1){panel.close();go(p,i)}
 function contact(i,noteText=''){let d=config.people[i]||{}
- modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','timeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
+ modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','timeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+sourceOverview(i)+candidateView(i)+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
 function editPerson(i=-1,associate=false){let d=config.people[i]||{}
  modal(i<0?'新建联系人':'编辑联系人',form(card(field('name','昵称或备注',people[i]||'','required')+field('relation','当前关系',d.relation,'','朋友、暧昧、同事…')+field('goal','关系目标',d.goal)+field('style','和对方聊天时的表达偏好',d.style,'','例如，简短、少用表情')+field('notes','相识经历与沟通偏好',d.notes,'area')),v=>{if(people.some((n,j)=>j!=i&&n==v.name))return fail('已有同名联系人，请使用其他备注');if(i<0)i=people.length;people[i]=v.name;config.people[i]=v;return ()=>associate?bindPerson(i):contact(i)},'保存联系人'),i<0?'space(1)':'contact('+i+')')}
 function newPerson(){editPerson()}
@@ -91,13 +91,13 @@ function space(i){
  if(i==0)return modal(labels[i],form(card(field('name','称呼',profile,'required')+field('bio','性格与兴趣',d.bio,'area')+field('style','说话习惯',d.style)+field('goal','希望 HER 帮助我…',d.goal,'area')),v=>{profile=v.name;config.me=v},'保存档案'))
  if(i==6)return modal(labels[i],form(card(field('initiative','关系中你通常更倾向于',q.initiative,['暂时跳过','主动','被动','视情况而定'])+field('wait','对方很久没回复时，你会怎么做？',q.wait,'area')+field('feel','对方的态度对你的情绪影响有多大？',q.feel,['暂时跳过','1 · 很小','2','3','4','5 · 很大']))+card(field('value','你最重视的品质',q.value)+field('boundary','不能接受的行为',q.boundary)+field('advice','希望 HER 怎样提醒你？',q.advice,['温和提醒','直接指出','先问我的看法'])),v=>{config.answers=v},'保存问卷'))
  if(i==7)return modal(labels[i],stars.map((s,j)=>card('<p>'+esc(s)+'</p>'+action('取消收藏','stars.splice('+j+',1);persist();space(7)'))).join('')||empty('在建议回复下点「收藏」，即可在这里查看。'))
- let rows=topics.map((n,j)=>btn('clock','jump(0,'+j+')',esc(n)+' · '+esc(people[linked[j]]||'未关联'),'list')).reverse().join('')
- modal(labels[i],info(i==2?'Bot 会话与提交的聊天片段。已保存会话的截图保存在本机。':'按创建顺序排列，最近的在前。')+listSearch(rows))
+ let rows=people.map((_,j)=>reportLinks(j)).join('')+topics.map((n,j)=>btn('clock','jump(0,'+j+')',esc(n)+' · '+esc(people[linked[j]]||'未关联'),'list')).reverse().join('')
+ modal(labels[i],info(i==2?'Bot 会话与提交的聊天片段。已保存会话的截图保存在本机。':'按联系人汇总的微信月报和最近分析会话。')+listSearch(rows))
 }
 function insight(i){if(!people.length)return space(1);let list=logs.filter((l,j)=>linked[j]===i),n=list.flat().filter(a=>a[0]<0).length
- modal('关系洞察',field('who','选择联系人',i,people)+card(head('已关联会话','<span class=tag>本地统计</span>')+'<div class=number>'+list.length+' 次</div>'+info('共提交 '+n+' 条消息或截图。')+'<div class=bar><div style="width:'+100*list.length/Math.max(1,logs.length)+'%"></div></div>'+info('占全部分析会话的 '+Math.round(100*list.length/Math.max(1,logs.length))+'%'))+trendCard(i),'space(1)')
+ modal('关系洞察',field('who','选择联系人',i,people)+sourceOverview(i)+card(head('已关联会话','<span class=tag>本地统计</span>')+'<div class=number>'+list.length+' 次</div>'+info('共提交 '+n+' 条消息或截图。')+'<div class=bar><div style="width:'+100*list.length/Math.max(1,logs.length)+'%"></div></div>'+info('占全部分析会话的 '+Math.round(100*list.length/Math.max(1,logs.length))+'%'))+trendCard(i),'space(1)')
  panel.querySelector('select').onchange=e=>insight(+e.target.value)}
-function memories(i){modal('长期记忆',form(card(field('name','新增已确认的记忆','','area')+field('topic','主题（可选）','','','例如 饮食偏好')+field('who','归属',i+1,['我的记忆',...people])),v=>memoryWrite(v,i),'添加记忆')+config.mem.map((m,j)=>i<0||+m.who===i+1?card(head(esc(people[m.who-1]||'我'),action('编辑','editMemory('+j+','+i+')')+action('删除','removeMem('+j+','+i+')','danger'))+info(esc(m.topic||''))+'<p>'+esc(m.name)+'</p>'):'').join(''))}
+function memories(i){modal('长期记忆',(i<0?people.map((_,j)=>candidateView(j)).join(''):candidateView(i))+form(card(field('name','新增已确认的记忆','','area')+field('topic','主题（可选）','','','例如 饮食偏好')+field('who','归属',i+1,['我的记忆',...people])),v=>memoryWrite(v,i),'添加记忆')+config.mem.map((m,j)=>i<0||+m.who===i+1?card(head(esc(people[m.who-1]||'我'),action('编辑','editMemory('+j+','+i+')')+action('删除','removeMem('+j+','+i+')','danger'))+info(esc(m.topic||''))+'<p>'+esc(m.name)+'</p>'):'').join(''))}
 function removeMem(j,i){if(confirm('删除这条记忆？')){config.mem.splice(j,1);persist();memories(i)}}
 
 function settings(i){
@@ -209,7 +209,6 @@ function clearChats(){if(!confirm('清空本机的双方原文、分析和 Bot �
  rooms.forEach(r=>r.log=[]);topics=[];config.feedback={};config.originals=[];linked.length=0;logs=[];persist();jump(0);settings(9)}
 
 
-function attachMenu(){modal('添加',btn('pic','panel.close();files.click()','上传截图','list')+(page===0?btn('person',id>=0?'assign()':'space(1)',id>=0?'关联并保存本次分析':'选择联系人','list')+btn('clock','eventForm()','添加关系事件','list')+btn('plus','editPerson()','新建联系人','list'):'')+btn('edit','panel.close();msg.focus()','输入或粘贴文字','list'))}
 function timeline(i){
  const events=(config.events||[]).map((e,k)=>({...e,k})).filter(e=>e.person==i).sort((a,b)=>b.date.localeCompare(a.date))
  modal(esc(people[i])+' · 关系事件',action('添加事件','eventForm('+i+')','dark','plus')+(events.map(e=>card(head(esc(e.name),smallBtn('edit','eventForm('+i+','+e.k+')','编辑'))+info(esc(e.date))+'<p>'+esc(e.body)+'</p>'+info(esc(e.reflection)))).join('')||empty('可以记录一次见面、约定或争执。')),'contact('+i+')')
@@ -237,6 +236,12 @@ function historyHits(query,scope='all'){
   if(scope==='all'||scope==='analysis'||scope==='c'+linked[j])scan(0,j,(people[linked[j]]||'未关联')+' · '+topics[j],logs[j])
  }
  rooms.forEach((r,j)=>{if(scope==='all'||scope==='bots'||scope==='r'+j)scan(1,j,r.n,r.log)})
+ for(const x of config.originals||[]){
+  const j=x.person
+  if(!people[j]||x.ownerId!=null&&x.ownerId!==config.contactIds?.[j]||scope!=='all'&&scope!=='c'+j)continue
+  const label=people[j]+' · 微信原文 · '+x.date
+  if(terms.every(t=>normText(label+' '+x.speaker+' '+x.text).includes(t)))hits.push({label,j,day:Number(x.date.replaceAll('-','')),text:x.text,author:x.speaker})
+ }
  return hits
 }
 function historySearch(){
@@ -254,7 +259,7 @@ function historySearch(){
    pos+=rows.length
    out.insertAdjacentHTML('beforeend',rows.map(h=>{
     const start=Math.max(0,normText(h.text).indexOf(normText(q.value).split(' ')[0])-24)
-    return card(head(esc(h.label),action('定位','locateMessage('+[h.p,h.j,h.k].join(',')+')'))+info(esc(h.author))+'<p style="overflow-wrap:anywhere">'+(start?'…':'')+esc(h.text.slice(start,start+130))+(h.text.length>start+130?'…':'')+'</p>')
+    return card(head(esc(h.label),action('定位',h.day?'sourceDay('+h.j+','+h.day+')':'locateMessage('+[h.p,h.j,h.k].join(',')+')'))+info(esc(h.author))+'<p style="overflow-wrap:anywhere">'+(start?'…':'')+esc(h.text.slice(start,start+130))+(h.text.length>start+130?'…':'')+'</p>')
    }).join(''))
    if(hits.length>pos){
     out.insertAdjacentHTML('beforeend','<button class="chip nextPage">显示更多</button>')

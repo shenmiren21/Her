@@ -17,6 +17,7 @@ async function retrySave(){
  if(await persist())refresh()
 }
 function persist(){
+ syncOwners()
  const raw=snapshot(true)
  // Match the Go traversal order and keep object references across queued saves.
  const uploads=[]
@@ -323,7 +324,7 @@ function archiveDialog(recover){
 
 // Verified dialogue is distinct from questions and model output.
 function originals(person){
- return (config.originals||[]).filter(x=>x.person===person).sort((a,b)=>a.date.localeCompare(b.date)||a.key-b.key)
+ return (config.originals||[]).filter(x=>x.ownerId!=null?x.ownerId===config.contactIds?.[person]:x.person===person).sort((a,b)=>a.date.localeCompare(b.date)||a.key-b.key)
 }
 function parseDialogue(raw){
  if(raw.length>100000)throw Error('请分批导入，每批最多 10 万字符')
@@ -357,13 +358,13 @@ function mergePages(prev,pages){
 }
 function dialogueForm(person,draft='',date='',fromPhotos=false){
  if(!people.length)return alert('请先新建联系人')
- modal('归档双方原文',note((fromPhotos?'归档后移除本次附件，不发送原图。':'')+'只保存已核对的原话。每次归档一天，按先后排列，不同截图用单独一行 --- 分开。')+
- field('owner','联系人',person,people)+field('day','聊天日期',date,'type=date')+
+ modal('归档双方原文',note((fromPhotos?'归档后移除本次附件，不发送原图。':'')+'只保存已核对的原话。多日记录可用 2026-12-01 这样的日期单独分段，或在每条消息前加日期。不同截图用 --- 分开。')+
+ field('owner','联系人',person,people)+field('day','默认日期（原文自带日期可留空）',date,'type=date')+
  field('lines','每行一条，可省略时间',draft,'area','09:30 我：周末有空吗？&#10;对方：周六可以')+
  '<p class=err></p><button class=dark id=previewLines>预览并核对</button>')
  $('#previewLines').onclick=()=>{
   const p=+panel.querySelector('[name=owner]').value,d=panel.querySelector('[name=day]').value,t=panel.querySelector('[name=lines]').value
-  if(!d)return fail('请选择实际聊天日期')
+
   try{previewDialogue(p,d,t,fromPhotos)}catch(e){fail(e.message)}
  }
 }
@@ -371,13 +372,12 @@ function sourceLine(x){
  return '<p style="overflow-wrap:anywhere">'+(x.key?'[M'+x.key+'] ':'')+esc([x.date,x.time,x.speaker].filter(Boolean).join(' '))+'：'+esc(x.text)+'</p>'
 }
 function previewDialogue(person,date,text,fromPhotos){
- const pages=parseDialogue(text)
- const {rows,removed}=mergePages(originals(person).filter(x=>x.date===date),pages)
- modal('核对原文 · '+esc(people[person]),info(esc(date)+' · 去重后新增 '+rows.length+' 条')+
+ const {all,rows,removed}=datedBatch(text,date,originals(person))
+ modal('核对原文 · '+esc(people[person]),info(new Set(all.map(x=>x.date)).size+' 天 · 去重后新增 '+rows.length+' 条')+
  (removed.length?card('<b>疑似重复 '+removed.length+' 条</b>'+removed.map(sourceLine).join('')+sw('retain','保留这些重复行',false)):'')+
  '<div id=mergedLines></div><div class="row wrap"><button id=revise>返回修改</button><button id=storeLines class=dark>确认归档</button></div>')
  const toggle=panel.querySelector('[name=retain]')
- const chosen=()=>toggle?.checked?pages.flat():rows
+ const chosen=()=>toggle?.checked?all:rows
  const paint=()=>{$('#mergedLines').innerHTML=chosen().map(sourceLine).join('');$('#storeLines').disabled=!chosen().length}
  if(toggle)toggle.onchange=paint
  paint()
@@ -385,8 +385,9 @@ function previewDialogue(person,date,text,fromPhotos){
  $('#storeLines').onclick=async()=>{
   const lines=chosen()
   if(!lines.length)return
+  syncOwners()
   config.originals??=[]
-  for(const row of lines)config.originals.push({...row,person,date,key:config.nextSource=(config.nextSource||0)+1})
+  for(const row of lines)config.originals.push({...row,person,ownerId:config.contactIds[person],key:config.nextSource=(config.nextSource||0)+1})
   if(fromPhotos){photos.forEach(url=>URL.revokeObjectURL(url));photos=[];add([])}
   dialoguePage(person)
   await persist()
@@ -395,6 +396,7 @@ function previewDialogue(person,date,text,fromPhotos){
 function dialoguePage(person,limit=60){
  const rows=originals(person)
  modal(esc(people[person])+' · 双方原文',head('共 '+rows.length+' 条',action('添加原文','dialogueForm('+person+')','dark'))+
+ (rows.length?smallBtn('chart','insight('+person+')','关系洞察')+candidateView(person):'')+
  info('按日期及当日录入顺序排列。删除原文不会删除已生成的分析。')+
  (rows.length&&config.prefs.ctx2!==false?action('根据原文分析变化','sourceTrend('+person+')'):'')+
  rows.slice(-limit).reverse().map(x=>card(sourceLine(x)+action('删除','deleteLine('+person+','+x.key+')','danger'))).join('')+
@@ -402,7 +404,8 @@ function dialoguePage(person,limit=60){
 }
 function deleteLine(person,key){
  if(!confirm('删除这条原文？'))return
- config.originals=config.originals.filter(x=>x.person!==person||x.key!==key)
+ const target=originals(person).find(x=>x.key===key)
+ config.originals=config.originals.filter(x=>x!==target)
  persist();dialoguePage(person)
 }
 function sourcePacket(rows){
@@ -565,4 +568,108 @@ async function probeChat(model,tag,tasks,vision){
   return '首段 '+first+' ms，总计 '+total+' ms，'+count+' 段'
  }catch(e){if(timedOut)throw Error('超时');throw e}
  finally{clearTimeout(timeout);tasks.delete(id);off()}
+}
+
+// Stable source ownership alongside v5 indices for older clients.
+function syncOwners(){
+ const ids=config.contactIds??=[]
+ for(let i=0;i<people.length;i++)if(!ids[i])ids[i]=globalThis.crypto?.randomUUID?.()||'contact-'+i
+ for(const row of config.originals||[]){
+  if(row.ownerId==null&&people[row.person]!=null)row.ownerId=ids[row.person]
+  config.nextSource=Math.max(config.nextSource||0,row.key||0)
+ }
+}
+function datedBatch(text,date,previous){
+ if(text.length>100000)throw Error('请分批导入，每批最多 10 万字符')
+ const days=new Map()
+ let current=date
+ for(let line of text.split(/\r?\n/)){
+  line=line.trim()
+  if(!line)continue
+  const m=line.match(/^(\d{4}-\d{2}-\d{2})(?:\s+|$)/)
+  if(m){
+   current=m[1]
+   const d=new Date(current+'T00:00:00Z')
+   if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==current)throw Error('日期无效：'+current)
+   line=line.slice(m[0].length)
+  }
+  if(!line||line==='---'&&!current)continue
+  if(!current)throw Error('请选择聊天日期，或在首行填写日期')
+  if(!days.has(current))days.set(current,[])
+  days.get(current).push(line)
+ }
+ if(!days.size)throw Error('请填写聊天原文')
+ const all=[],rows=[],removed=[]
+ const byDay=new Map()
+ for(const x of previous){
+  if(!byDay.has(x.date))byDay.set(x.date,[])
+  byDay.get(x.date).push(x)
+ }
+ for(const day of [...days.keys()].sort()){
+  const pages=parseDialogue(days.get(day).join('\n')).map(page=>page.map(x=>({...x,date:day})))
+  const result=mergePages(byDay.get(day)||[],pages)
+  all.push(...pages.flat());rows.push(...result.rows);removed.push(...result.removed)
+ }
+ return {all,rows,removed}
+}
+function monthlyReports(person){
+ const months=new Map()
+ for(const x of originals(person)){
+  const month=x.date.slice(0,7)
+  if(!months.has(month))months.set(month,{month,days:new Set(),mine:0,other:0,rows:[]})
+  const r=months.get(month)
+  r.days.add(x.date);r.rows.push(x)
+  if(x.speaker==='我')r.mine++
+  if(x.speaker==='对方')r.other++
+ }
+ return [...months.values()].reverse()
+}
+function reportLinks(i){
+ return monthlyReports(i).map(r=>btn('chart','monthView('+i+','+Number(r.month.replace('-',''))+')',esc(people[i]+' · '+r.month+' 月报 · '+r.rows.length+' 条'),'list')).join('')
+}
+function monthView(i,key){
+ const r=monthlyReports(i).find(v=>Number(v.month.replace('-',''))===key)
+ if(!r)return dialoguePage(i)
+ const counts=new Map()
+ for(const row of r.rows){
+  if(!counts.has(row.date))counts.set(row.date,[0,0])
+  counts.get(row.date)[row.speaker==='我'?0:1]++
+ }
+ modal(esc(people[i]+' · '+r.month+' 月报'),card('<b>'+r.days.size+' 天有记录 · '+r.rows.length+' 条</b>'+info('我 '+r.mine+' 条　对方 '+r.other+' 条')+info('仅统计已归档原文，缺失日期不代表没有联系。'))+
+ [...counts].reverse().map(([day,[a,b]])=>btn('chat','sourceDay('+i+','+Number(day.replaceAll('-',''))+')',esc(day)+'　我 '+a+' · 对方 '+b,'list')).join(''),'insight('+i+')')
+}
+function sourceDay(i,day){
+ const rows=originals(i).filter(x=>Number(x.date.replaceAll('-',''))===day)
+ modal(esc(people[i]+' · '+(rows[0]?.date||'原文')),rows.map(sourceLine).join(''),'monthView('+i+','+Math.floor(day/100)+')')
+}
+function sourceOverview(i){
+ const rows=originals(i)
+ if(!rows.length)return ''
+ return card(head('微信原文 · '+rows.length+' 条',action('查看','dialoguePage('+i+')'))+
+ info(esc(rows[0].date+' 至 '+rows.at(-1).date)+' · '+new Set(rows.map(x=>x.date)).size+' 天有记录')+reportLinks(i))
+}
+function candidates(i){
+ if(+config.prefs.memory===2)return []
+ const seen=new Set(config.mem.filter(m=>+m.who===i+1).map(m=>normText(m.name)))
+ return originals(i).reverse().filter(x=>{
+  const t=normText(x.text)
+  if(x.speaker!=='对方'||!/^我(?:的生日是|喜欢|不喜欢|不吃|对.{1,12}过敏)/.test(x.text)||/[?？]|如果|可能|假如/.test(x.text)||x.text.length>80||seen.has(t)||x.dismissed)return false
+  seen.add(t);return true
+ })
+}
+function candidateView(i){
+ const items=candidates(i)
+ return items.length?card(head(esc(people[i])+' · 待确认 '+items.length+' 条',action('核对','reviewFacts('+i+')'))+info('从对方原话中筛选，确认前不计入长期记忆。')):''
+}
+function reviewFacts(i){
+ const items=candidates(i)
+ modal(esc(people[i])+' · 待确认',items.slice(0,30).map(x=>card(sourceLine(x)+action('加入记忆','resolveFact('+i+','+x.key+',true)')+action('忽略','resolveFact('+i+','+x.key+',false)'))).join('')||info('已全部处理'),'memories('+i+')')
+}
+async function resolveFact(i,key,accept){
+ const row=candidates(i).find(x=>x.key===key)
+ if(!row)return
+ if(accept)config.mem.push({who:String(i+1),name:row.text,topic:'对方原话 · '+row.date,sourceKey:key,created:Date.now(),updated:Date.now()})
+ row.dismissed=true
+ reviewFacts(i)
+ await persist()
 }
