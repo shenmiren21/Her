@@ -420,27 +420,34 @@ function diagnostics(){
  const [index,model]=config.selected||[]
  const vision=!!(model&&config.services[index]?.vision)
  modal('本机自检',card(head('默认模型',esc(model||'未选择'))+
- info('在独立临时库写入并重读合成消息和图片，然后读取 Magpie 模型列表。不会把个人资料、技能或历史对话发给模型。'))+
+ info('始终检查本地读写和模型列表。仅使用合成数据，不读取个人对话。'))+
  card(sw('testText','三路并发与流式回复',!!model)+sw('testVision','图片读数',vision)+
- info('并发测试使用同一个默认模型，最多调用 3 次。图片测试另调用 1 次。网关可能转发至云端并产生费用。取消勾选可只检查存储和模型列表。'))+
+ info(!model?'未选择默认模型，仅检查存储和模型列表。':!vision?'图片测试需在模型设置开启图片输入。':'图片测试使用随机数字，不上传私人截图。')+'<div id=probeCost></div>')+
  '<div class="row wrap"><button class=dark id=runProbe>开始自检</button><button class=chip id=copyProbe hidden>复制报告</button></div><div id=probeResults aria-live="polite"></div>','settings(0)')
  const start=$('#runProbe'),copy=$('#copyProbe'),out=$('#probeResults')
  const text=panel.querySelector('[name=testText]'),image=panel.querySelector('[name=testVision]')
  text.disabled=!model;image.disabled=!vision
  if(!vision)image.closest('label').title='需选择默认模型并开启图片输入'
+ const planned=()=>2+(text.checked?3:0)+(image.checked?1:0)
+ const cost=()=>{$('#probeCost').textContent='已选 '+planned()+' / 6 项 · 最多 '+(planned()-2)+' 次推理'+(planned()>2?'，可能产生费用':'')}
+ text.onchange=image.onchange=cost;cost()
  start.onclick=async()=>{
   if(start.disabled)return
   start.disabled=true;text.disabled=image.disabled=true;copy.hidden=true
   const back=panel.querySelector('header [aria-label="返回"]')
   if(back)back.disabled=true
   copy.textContent='复制报告'
-  const tasks=new Set(),report=['HER R8 · 本机自检'],results=[]
+  const tasks=new Set(),report=['HER R10 · 本机自检'],results=[]
+  const total=planned()
+  if(!text.checked)report.push('三路并发 · 未检测')
+  if(!image.checked)report.push('图片读数 · 未检测')
   let stopped=false
   const stop=()=>{stopped=true;for(const id of tasks)api().Cancel(id)}
   panel.addEventListener('close',stop,{once:true})
   const alive=()=>!stopped&&panel.contains(out)&&panel.open
   function show(status){
-   out.innerHTML=results.map(({name,result})=>card(head(esc(name))+info(esc(result)))).join('')+info(esc(status))
+   out.innerHTML='<progress max="'+total+'" value="'+results.length+'"></progress>'+info(esc(status))+
+    results.map(({name,result})=>'<div class="probeLine '+(result.startsWith('通过')?'passed':'failed')+'"><b>'+esc(name)+'</b><span>'+esc(result)+'</span></div>').join('')
   }
   function record(name,result){
    if(!alive())return
@@ -477,7 +484,7 @@ function diagnostics(){
    panel.removeEventListener('close',stop)
    if(back)back.disabled=false
    if(panel.contains(out)){
-    const status=stopped?'已停止':'检查结束 · '+results.filter(r=>r.result.startsWith('通过')).length+'/'+results.length+' 项通过'
+    const status=stopped?'已停止':'检查结束 · '+results.filter(r=>r.result.startsWith('通过')).length+'/'+total+' 项通过'+(total<6?' · '+(6-total)+' 项未检测':'')
     show(status);report.push(status)
     copy.hidden=false
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(report.join('\n'));copy.textContent='已复制'}catch{modal('自检报告','<pre>'+esc(report.join('\n'))+'</pre>')}}
@@ -492,6 +499,7 @@ function probeError(e){
  if(s.includes('401')||s.includes('403'))return '认证失败，请检查 MAGPIE_API_KEY 和访问权限'
  if(s.includes('429'))return '网关限流，请稍后再试'
  if(s.includes('3425'))return '无法连接，请检查 Magpie 是否启动及 3425 端口'
+ if(s.includes('HTTP 404'))return '接口或模型不存在，请检查模型 ID 和 /v1 路径'
  if(s.includes('HTTP'))return s.match(/HTTP \d{3}/)?.[0]||'网关响应异常'
  if(s.includes('中断'))return '流式响应中断，请检查 SSE 和结束标记'
  if(s.includes('取消')||s.includes('canceled'))return '已取消'

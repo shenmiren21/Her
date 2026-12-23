@@ -82,3 +82,13 @@ func TestBackupRoundTrip(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPasswordBoundary(t *testing.T) {
+	salt := make([]byte, 16)
+	for _, n := range []int{9, 10, 11} {
+		_, err := archiveKey(strings.Repeat("字", n), salt)
+		if (err == nil) != (n >= 10) {
+			t.Errorf("%d characters: %v", n, err)
+		}
+	}
+}

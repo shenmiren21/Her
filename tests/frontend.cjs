@@ -64,6 +64,16 @@ vm.runInContext(`(async()=>{
  assert.equal(packet.question,'群聊')
  assert(!JSON.stringify(packet).includes('@HER'))
  assert.equal(roundData(rooms[0].log,5).views.length,1)
+ const batch=room().log
+ const boundary=batch.length
+ batch.push([-1,'两位独立顾问'],[0,'甲'],[1,'乙'],[2,'请求失败：网络'])
+ const prior=calls.length
+ await summarizeRound(boundary+1)
+ assert.equal(calls.length,prior,'one reply must not trigger summary')
+ await summarizeRound(boundary+3)
+ assert.equal(calls.length,prior+1,'two valid replies must trigger summary')
+ assert.deepEqual(JSON.parse(calls.at(-1).messages[1].content).views.map(v=>v.text),['甲','乙'])
+ batch.length=boundary
  const pics=['data:image/png;base64,AA==']
  rooms[0].log.push([-1,'截图',pics])
  const old=api().Save
@@ -88,6 +98,8 @@ vm.runInContext(`(async()=>{
  assert.equal(historyHits('@her 继续','r0').length,1)
  assert.equal(historyHits('截图','r0').length,1)
  assert.equal(historyHits('群聊','c0').length,0)
+ assert.equal(historyHits('临时文字 不存在的词','analysis').length,0,'all keywords required')
+ assert.equal(historyHits('临时文字 测试','analysis').length,1)
  const imported=skillText('SKILL.md','---\\nname: 顾问\\n---\\n谨慎分析')
  assert.equal(imported.name,'顾问')
  assert.equal(imported.body,'谨慎分析')
@@ -106,6 +118,9 @@ vm.runInContext(`(async()=>{
  const limited=prepare(0,logs[0],'当轮问题',[],0,false)
  for(const secret of ['个人资料样例','联系人样例','测试偏好','临时文字','见面'])assert(!limited.includes(secret))
  assert(limited.includes('当轮问题'))
+ const timed=parseDialogue(['09:30 对方：好','---','09:31 对方：好'].join(String.fromCharCode(10)))
+ assert.deepEqual(mergePages([],timed).rows.map(r=>r.time),['09:30','09:31'],'different times must survive overlap')
+ assert.equal(mergePages([], [timed[0],timed[0]]).removed.length,1)
  const chunks=parseDialogue(['9:00 我：周末见','对方：好的','---','对方：好的','我：好的','10:00 我：好的'].join(String.fromCharCode(10)))
  const merged=mergePages([],chunks)
  assert.equal(merged.rows.length,4)
@@ -147,5 +162,14 @@ vm.runInContext(`(async()=>{
  assert.equal(config.mem.length,2)
  document.querySelector=originalQuery
  await pending
+ assert.match(probeError('Magpie HTTP 401'),/认证/)
+ assert.match(probeError('Magpie HTTP 429'),/限流/)
+ assert.match(probeError('Magpie HTTP 404'),/模型不存在/)
+ assert(!probeError('sensitive response').includes('sensitive'))
+ assert.equal((analysisBody(0,'单段原文').match(/单段原文/g)||[]).length,1)
+ assert(!analysisBody(0,'请求失败：超时').includes('reply-actions'))
+ assert(!analysisBody(0,'…',true).includes('收藏'))
+ assert.equal((analysisBody(0,'…',true).match(/<i>/g)||[]).length,3)
+ assert(!analysisBody(0,'<script>').includes('<script>'))
  console.log('Frontend bindings passed')
 })()`,c).catch(e=>{console.error(e);process.exitCode=1})
