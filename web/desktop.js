@@ -682,3 +682,28 @@ async function resolveFact(i,key,accept){
  reviewFacts(i)
  await persist()
 }
+
+let pickingScreenshots=false
+function removeScreenshot(i){
+ const [url]=photos.splice(i,1)
+ if(url)URL.revokeObjectURL(url)
+ add([])
+}
+async function pickScreenshots(){
+ if(active||pickingScreenshots)return
+ const picker=window.go?.main?.App?.PickScreenshots
+ if(!picker){files.click();return} // standalone browser preview
+ const composer=document.getElementById('msg')
+ pickingScreenshots=true
+ try{
+  const images=await picker()
+  if(!images?.length||!composer?.isConnected||active)return
+  const blobs=await Promise.all(images.map(async uri=>(await fetch(uri)).blob()))
+  if(composer.isConnected&&!active)add(blobs)
+ }catch(error){
+  if(composer?.isConnected)alert(String(error))
+ }finally{
+  pickingScreenshots=false
+  if(composer?.isConnected&&!active&&!document.querySelector('dialog[open]'))composer.focus({preventScroll:true})
+ }
+}

@@ -13,16 +13,18 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 )
 
 //go:embed web
 var assets embed.FS
 
 type App struct {
-	store *storage
-	ctx   context.Context
-	mu    sync.Mutex
-	jobs  map[string]context.CancelFunc
+	picking atomic.Bool
+	store   *storage
+	ctx     context.Context
+	mu      sync.Mutex
+	jobs    map[string]context.CancelFunc
 }
 
 func (a *App) Load() (string, error) { return a.store.load() }
