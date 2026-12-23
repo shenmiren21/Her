@@ -70,13 +70,20 @@ function chooseAgent(){modal('选择首页顾问',bots.map((n,i)=>action(av(i)+e
 function setAgent(i){config.agent=i;persist();panel.close();refresh()}
 function options(){modal('分析',newBtn()+card(smallBtn('person','space(1)','选择联系人')+smallBtn('bot','chooseAgent()','切换顾问')+(id>=0?smallBtn('cube','contextView()','上下文详情')+smallBtn('person','assign()','关联联系人'):'')+smallBtn('gear','settings()','设置'))+'<h4>最近分析</h4>'+historyRows())}
 function assign(){if(!people.length)return editPerson(-1,true);modal('关联并保存本次分析',people.map((n,i)=>btn('person','bindPerson('+i+')',esc(n),'list')).join(''),'options()')}
-function bindPerson(i){if(id===topics.length)topics.push(people[i]+' · 已保存分析');linked[id]=i;persist();panel.close();refresh()}
+function bindPerson(i){
+ if(!people[i]||id<0||page!==0)return
+ // A change of person must never relabel an existing analysis.
+ if(linked[id]>=0&&linked[id]!==i){
+  if(confirm('已有记录将留在原联系人下。为「'+people[i]+'」新建空白分析？'))start(i)
+  return
+ }
+ if(id===topics.length)topics.push(people[i]+' · 已保存分析');linked[id]=i;persist();panel.close();refresh()}
 function contextView(){let p=linked[id],log=logs[id]||[]
  modal('上下文详情',note('预览本次可用的资料范围。仅显示资料范围，不代表完整请求。')+card(head('当前顾问',esc(bots[config.agent]))+info('关联联系人 · '+esc(people[p]||'未关联'))+'<h4>会话消息</h4><div class=number>'+log.length+' 条</div>'+info('本地文本共 '+log.reduce((a,b)=>a+b[1].length,0)+' 字，未计算模型 Token'))+card(['我的档案','联系人档案','历史对话','已确认记忆'].map((n,i)=>head(n,config.prefs['ctx'+i]===false?'已关闭':i&&p==null||i&&p<0?'未关联':'允许引用')).join(''))+smallBtn('gear','settings(5)','上下文设置'))}
 
 function jump(p,i=-1){panel.close();go(p,i)}
 function contact(i,noteText=''){let d=config.people[i]||{}
- modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','timeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+sourceOverview(i)+candidateView(i)+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
+ modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','contactTimeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+sourceOverview(i)+candidateView(i)+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
 function editPerson(i=-1,associate=false){let d=config.people[i]||{}
  modal(i<0?'新建联系人':'编辑联系人',form(card(field('name','昵称或备注',people[i]||'','required')+field('relation','当前关系',d.relation,'','朋友、暧昧、同事…')+field('goal','关系目标',d.goal)+field('style','和对方聊天时的表达偏好',d.style,'','例如，简短、少用表情')+field('notes','相识经历与沟通偏好',d.notes,'area')),v=>{if(people.some((n,j)=>j!=i&&n==v.name))return fail('已有同名联系人，请使用其他备注');if(i<0)i=people.length;people[i]=v.name;config.people[i]=v;return ()=>associate?bindPerson(i):contact(i)},'保存联系人'),i<0?'space(1)':'contact('+i+')')}
 function newPerson(){editPerson()}
@@ -209,13 +216,13 @@ function clearChats(){if(!confirm('清空本机的双方原文、分析和 Bot �
  rooms.forEach(r=>r.log=[]);topics=[];config.feedback={};config.originals=[];linked.length=0;logs=[];persist();jump(0);settings(9)}
 
 
-function timeline(i){
+function contactTimeline(i){
  const events=(config.events||[]).map((e,k)=>({...e,k})).filter(e=>e.person==i).sort((a,b)=>b.date.localeCompare(a.date))
  modal(esc(people[i])+' · 关系事件',action('添加事件','eventForm('+i+')','dark','plus')+(events.map(e=>card(head(esc(e.name),smallBtn('edit','eventForm('+i+','+e.k+')','编辑'))+info(esc(e.date))+'<p>'+esc(e.body)+'</p>'+info(esc(e.reflection)))).join('')||empty('可以记录一次见面、约定或争执。')),'contact('+i+')')
 }
 function eventForm(i=page===0?linked[id]:0,k=-1){if(!people.length)return editPerson();
  const e=config.events?.[k]||{},now=new Date()
- modal('关系事件',form(card(field('person','联系人',e.person??i,people)+field('name','事件名称',e.name,'required')+field('date','发生时间',e.date||new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10),'type=date required')+field('body','实际经过',e.body,'area')+field('reflection','我的感受与反思',e.reflection,'area')),v=>{config.events??=[];config.events[k<0?config.events.length:k]={...v,created:e.created||Date.now()};return ()=>timeline(+v.person)},'保存事件'))
+ modal('关系事件',form(card(field('person','联系人',e.person??i,people)+field('name','事件名称',e.name,'required')+field('date','发生时间',e.date||new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10),'type=date required')+field('body','实际经过',e.body,'area')+field('reflection','我的感受与反思',e.reflection,'area')),v=>{config.events??=[];config.events[k<0?config.events.length:k]={...v,created:e.created||Date.now()};return ()=>contactTimeline(+v.person)},'保存事件'))
 }
 function feedback(k){
  let key=id+'-'+k,d=config.feedback?.[key]||{}
@@ -327,6 +334,8 @@ function memoryWrite(v,back,edit=-1){
  const same=config.mem.map((m,k)=>({m,k})).filter(({m,k})=>k!==edit&&+m.who===+who)
  if(same.some(({m})=>normText(m.name)===normText(name)))return fail('该归属下已有相同记忆')
  const item={name,topic,who,created:config.mem[edit]?.created||Date.now(),updated:Date.now()}
+ const old=config.mem[edit]
+ if(old?.sourceKey!=null&&+old.who===+who)item.sourceKey=old.sourceKey
  const matches=topic?same.filter(({m})=>normText(m.topic)===normText(topic)):[]
  const apply=replace=>{
   if(edit<0)config.mem.push(item);else config.mem[edit]=item

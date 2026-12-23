@@ -1,0 +1,27 @@
+{
+  "issue": "duplicate dialog",
+  "actions": [
+    {
+      "op": "click",
+      "key": "BUTTON:林夏 · 新分析",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:复制",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:实际反馈",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    }
+  ],
+  "seed": 443
+}

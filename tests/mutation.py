@@ -5,9 +5,9 @@ cases=[
  ('store.go','AND seq>=?','AND seq>?'),
  ('gateway.go','if out.Len() == 0 {','if out.Len() < 0 {'),
  ('backup.go','RuneCountInString(password) < 10','RuneCountInString(password) <= 10'),
- ('web/desktop.js','filter(x=>x.person===person)','filter(x=>true)'),
+ ('web/desktop.js','filter(x=>x.ownerId!=null?x.ownerId===config.contactIds?.[person]:x.person===person)','filter(x=>true)'),
  ('web/desktop.js','a.time===b.time&&',''),
- ('web/ui.js','terms.every(t=>','terms.some(t=>'),
+ ('web/ui.js','terms.every(t=>hay.includes(t))','terms.some(t=>hay.includes(t))'),
  ('web/desktop.js','data.views.length<2','data.views.length<=2'),
  ('web/desktop.js','rows.length-start<24','rows.length-start<=24')]
 def hashes():

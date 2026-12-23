@@ -1,0 +1,27 @@
+{
+  "issue": "ignored returned",
+  "actions": [
+    {
+      "op": "click",
+      "key": "BUTTON:林夏",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:核对",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:忽略",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    }
+  ],
+  "seed": 1625
+}

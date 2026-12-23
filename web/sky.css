@@ -127,3 +127,5 @@
 .msg .fold-response[aria-expanded=false]+:is(.bubble,p.bodytext){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #feed .msg:last-child{margin-bottom:10px}
 .compose:not(.landing) #msg::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.fy #panel button.list[hidden]{display:none}

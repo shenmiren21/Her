@@ -1,0 +1,34 @@
+{
+  "issue": "contact crossover",
+  "actions": [
+    {
+      "op": "click",
+      "key": "BUTTON:林夏 · 新分析",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:更多",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:关联联系人",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:小满",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    }
+  ],
+  "seed": 1624
+}

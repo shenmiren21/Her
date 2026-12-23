@@ -253,7 +253,7 @@ function datedEvents(i){
 }
 function trendCard(i){
  const list=datedEvents(i)
- return card(action('查看双方原文','dialoguePage('+i+')')+head('关系变化',smallBtn('clock','timeline('+i+')','事件记录'))+
+ return card(action('查看双方原文','dialoguePage('+i+')')+head('关系变化',smallBtn('clock','contactTimeline('+i+')','事件记录'))+
  list.slice(-3).map(e=>'<p>'+esc(e.date)+' · '+esc(e.name)+'</p>').join('')+
  (new Set(list.map(e=>e.date)).size<2?info('记录至少两个不同日期的事件后，可比较互动变化。'):config.prefs.ctx1===false?info('当前联系人资料已关闭。'):action('比较近期事件','compareEvents('+i+')')))
 }
@@ -344,6 +344,13 @@ function mergePages(prev,pages){
  const history=prev.slice(),removed=[]
  const equal=(a,b)=>a.speaker===b.speaker&&a.time===b.time&&a.text===b.text
  for(const rows of pages){
+  // Reimport of a complete historical fragment, not just a suffix.
+  // Preserve ambiguous, isolated untimed messages for review.
+  if(rows.length&&(rows.length>1||rows[0].time)&&history.some((x,k)=>
+    k+rows.length<=history.length&&equal(x,rows[0])&&rows.every((v,j)=>equal(v,history[k+j])))){
+   removed.push(...rows)
+   continue
+  }
   let n=Math.min(history.length,rows.length)
   while(n){
    let j=0
@@ -651,7 +658,9 @@ function sourceOverview(i){
 function candidates(i){
  if(+config.prefs.memory===2)return []
  const seen=new Set(config.mem.filter(m=>+m.who===i+1).map(m=>normText(m.name)))
- return originals(i).reverse().filter(x=>{
+ const rows=originals(i)
+ for(const x of rows)if(x.dismissed&&x.speaker==='对方')seen.add(normText(x.text))
+ return rows.reverse().filter(x=>{
   const t=normText(x.text)
   if(x.speaker!=='对方'||!/^我(?:的生日是|喜欢|不喜欢|不吃|对.{1,12}过敏)/.test(x.text)||/[?？]|如果|可能|假如/.test(x.text)||x.text.length>80||seen.has(t)||x.dismissed)return false
   seen.add(t);return true

@@ -1,0 +1,27 @@
+{
+  "issue": "exception Uncaught TypeError: timeline is not a function",
+  "actions": [
+    {
+      "op": "click",
+      "key": "BUTTON:空间",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:关系洞察",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    },
+    {
+      "op": "click",
+      "key": "BUTTON:事件记录",
+      "at": 0,
+      "times": 1,
+      "ms": 0
+    }
+  ],
+  "seed": 1623
+}

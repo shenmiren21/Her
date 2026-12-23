@@ -116,3 +116,41 @@ Windows 使用 %LOCALAPPDATA%/HER，macOS 使用 ~/Library/Application Support/H
 单批最多 10 万字符。按联系人和日期检查连续首尾重叠，预览时可保留疑似重复。确认后，联系人、关系洞察、分析记录显示同一份动态月报，聊天记录可以搜索原文。月报只统计有原文的日期，点击日期查看依据。原文删除后统计与未确认建议随之更新，已确认记忆需自行管理。
 长期记忆使用本地规则筛选部分偏好原话，核对后写入。旧版 v5 已归档原文加载时补齐归属标识，下次保存写回。历史咨询和截图不会被自动当成微信原文。升级前可从设置创建本地备份。
 使用 CHROME_PATH 指定 Chromium 后运行 node tests/contact.cjs。
+
+## R16.1 随机 UI 性质测试
+
+使用 Node、Playwright 和 Chromium，从仓库根目录执行。默认使用 Playwright 自带 Chromium，也可用环境变量 CHROME_PATH 指向浏览器。页面使用合成联系人和模拟的 Wails 接口，拦截 HTTP 请求。不会打开本机用户库。运行示例（Bash）
+
+    SEED=1623 STEPS=500 node tests/monkey.cjs
+    WIDTH=393 SEED=442 STEPS=350 node tests/monkey.cjs
+    GOAL=probe SEED=441 STEPS=350 node tests/monkey.cjs
+    REPLAY=tests/traces/1623-min.json node tests/monkey.cjs
+
+Windows PowerShell
+
+    $env:SEED = '1623'
+    $env:STEPS = '500'
+    node tests/monkey.cjs
+    $env:REPLAY = 'tests/traces/1624-min.json'
+    node tests/monkey.cjs
+    Remove-Item Env:REPLAY
+
+随机动作包括 DOM 点击、2 至 5 次同目标连击、切换页面、选择菜单、输入异常字符串和关闭弹窗。GOAL 可指定 event、memory、owner 或 search，在随机探索后追加针对性操作。probe 在随机运行前临时向测试页注入重复结果、双弹窗和白屏，验证检测器。测试检查脚本异常、主区域可见性、弹窗数量、逐条消息的结果卡片及动作数量、联系人隔离和忽略状态。下拉菜单可以与表单同时显示。测试未使用像素级白屏判断。
+
+默认在 build/monkey 写入轨迹。OUT 指定其他路径。发现失败退出 1 并保存截图和完整 JSON。尝试从干净页面重放相同异常，优先检查短后缀，再删除动作块，最后尝试缩减连击。每次接受删减前重放两次。不能稳定复现时保留原轨迹。此方法不保证全局最短或固定步数。运行器错误退出 2。回放优先用 JSON，页面变化会影响随机种子生成的动作。
+
+本版修复事件记录按钮、切换联系人时重用旧会话、重复记忆忽略、完整历史片段再次导入及同一归属编辑丢失来源。切换已有归属时需确认另开空白分析，原会话保留。旧版本已错误归档的内容不会自动迁移。
+
+批量回放四条短轨迹可运行 SUITE=tests/traces node tests/monkey.cjs。GOAL=copy 模拟剪贴板拒绝的回调晚于下一次操作到达。测试替换了系统剪贴板，不会读取或修改真实内容。随机动作按浏览器控件名称和同名序号回放，控件消失时跳过，dispatched 记录实际派发数量。短轨迹还检查目标是否存在。
+
+连续运行（PowerShell，首个失败自动停下并保留轨迹）
+
+    Remove-Item Env:REPLAY,Env:SUITE -ErrorAction SilentlyContinue
+    $env:STEPS = '500'
+    for ($n = 1700; ; $n++) {
+        $env:SEED = "$n"
+        node tests/monkey.cjs
+        if ($LASTEXITCODE -ne 0) { break }
+    }
+
+R16.1 同时修正「关系事件」按钮和 document.timeline 的命名冲突。剪贴板复制失败时，已切换窗口就丢弃过期提示，仍在原弹窗中则选中文字供手动复制。

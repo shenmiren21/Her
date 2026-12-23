@@ -171,5 +171,16 @@ vm.runInContext(`(async()=>{
  assert(!analysisBody(0,'…',true).includes('收藏'))
  assert.equal((analysisBody(0,'…',true).match(/<i>/g)||[]).length,3)
  assert(!analysisBody(0,'<script>').includes('<script>'))
+ const day='2026-09-10'
+ const fragment=['10:01 我：早','10:02 对方：早'].join(String.fromCharCode(10))
+ const previous=datedBatch(fragment+String.fromCharCode(10)+'12:00 我：中午好',day,[]).rows
+ assert.equal(datedBatch(fragment,day,previous).rows.length,0)
+ assert.equal(datedBatch(fragment,'2026-09-11',previous).rows.length,2)
+ assert.equal(datedBatch('10:03 我：早',day,previous).rows.length,1)
+ config.mem=[{name:'茶',who:'1',sourceKey:88}]
+ memoryWrite({name:'茶叶',who:'1'},0,0)
+ assert.equal(config.mem[0].sourceKey,88)
+ memoryWrite({name:'茶叶',who:'2'},0,0)
+ assert.equal(config.mem[0].sourceKey,undefined)
  console.log('Frontend bindings passed')
 })()`,c).catch(e=>{console.error(e);process.exitCode=1})
