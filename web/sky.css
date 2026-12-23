@@ -1,0 +1,83 @@
+@import url("ferry.css") layer(ferry);
+.fy{font-size:var(--fy-font);color:var(--fy-ink);background:var(--fy-surface)}
+.fy :is(button,input,select,textarea){font-family:inherit;accent-color:var(--fy-accent)}
+.fy button{font-weight:550;display:inline-flex;align-items:center;vertical-align:middle;gap:7px}
+.fy button:disabled{cursor:default}
+.fy button:not(.circle) svg{flex-shrink:0;stroke-width:1.8}
+.fy :is(aside,#panel .rail){background:var(--fy-canvas)}
+.fy :is(aside,.rail) button:not(.dark):hover{background:#e9e9ef}
+.fy :is(aside,.rail) button.on{background:#fff;box-shadow:0 1px 5px #22232b0a}
+.fy aside>button:not(.dark),.fy aside .dark,.fy .rail button{min-height:var(--fy-row);border-radius:12px}
+.fy :is(aside,article,.rail,#feed,textarea,.sky-options){scrollbar-width:thin;scrollbar-color:#c5c6ce transparent;overscroll-behavior:contain}
+.fy .tile{border-radius:20px;border-color:var(--fy-line);background:var(--fy-surface);box-shadow:0 5px 16px #12122505;align-items:flex-start}
+.fy .tile:hover{background:#f8f8fc;border-color:#d9d9e3}
+.fy :is(#panel,#dlg){border:1px solid #ffffffad;border-radius:26px;box-shadow:0 20px 78px #15152b28}
+.fy :is(#panel,#dlg)::backdrop{background:#14152833;backdrop-filter:blur(10px)}
+.fy #panel{background:var(--fy-canvas)}
+.fy #panel header{padding:12px 18px;background:#ffffffef;backdrop-filter:blur(var(--fy-blur-bar));border-color:var(--fy-line);min-height:62px}
+.fy #panel header b{font-weight:600;overflow-wrap:anywhere}
+.fy #panel article{padding:var(--fy-pad)}
+.fy #panel article>.row:first-child{padding:1px 2px 4px}
+.fy #panel .card{background:var(--fy-surface);border-radius:var(--fy-radius);border:1px solid #20212409;box-shadow:0 2px 4px #24242c03;padding:var(--fy-pad);margin:10px 0}
+.fy #panel .card:last-child{margin-bottom:0}
+.fy #panel .card:first-child{margin-top:0}
+.fy #panel .card b,.fy #panel article>.row>b{font-size:15px;font-weight:600}
+.fy #panel .row,.fy #panel .end,.fy #panel .bot-actions,.fy #panel .bot-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.fy #panel .row>b{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.fy #panel .row>.end{flex:0 1 auto;margin:0 0 0 auto;justify-content:flex-end;max-width:100%}
+.fy #panel .bot-name{gap:10px}
+.fy #panel .bot-name .av{width:34px;height:34px}
+.fy #panel .bot-name .tag{background:#edf7ff;color:#185f8a;font-weight:500;margin:0;border-radius:20px;padding:3px 9px;font-size:12px}
+.fy #panel .bot-actions{border-top:1px solid #eeeef2;padding-top:12px;margin-top:14px}
+.fy #panel .model-caption{color:var(--fy-muted);font-size:13px;margin:4px 0}
+.fy #panel .skill-count{display:block;color:var(--fy-muted);margin-top:9px}
+.fy #panel .info,.fy #panel .footnote{font-size:13px;color:var(--fy-muted);line-height:1.65;margin:6px 0 0}
+.fy #panel :is(.chip,.dark,.danger),.fy #dlg :is(.chip,.dark,.danger){
+ min-height:var(--fy-button);height:auto;padding:6px 14px;font-size:13px;line-height:18px;justify-content:center;
+ border-radius:99px;gap:6px;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box
+}
+.fy #panel :is(.row,.bot-actions,.end) :is(.chip,.dark,.danger){margin:0}
+.fy #panel :is(.chip,.dark) svg{width:16px;height:16px}
+.fy #panel .chip,.fy #dlg .chip{background:#fff;color:var(--fy-ink);border:1px solid var(--fy-line);box-shadow:0 2px 5px #11112006}
+.fy #panel .dark,.fy #dlg .dark,.fy aside .dark{background:var(--fy-accent);border:1px solid transparent;color:#fff}
+.fy #panel .chip:hover,.fy #dlg .chip:hover{background:var(--fy-canvas)}
+.fy #panel .danger{color:var(--fy-danger);background:#fff3f3;border:1px solid #f3d5d6}
+.fy #panel .list,.fy #dlg .list{width:100%;justify-content:flex-start;text-align:left;min-height:var(--fy-row);border-bottom-color:var(--fy-line);padding:10px}
+.fy #panel .list:hover,.fy #dlg .list:hover{background:#19192006;border-radius:12px}
+.fy #panel :is(input:not([type=checkbox],[type=range]),select,textarea),.fy #dlg :is(input:not([type=checkbox]),select),.fy #search{
+ width:100%;min-height:var(--fy-row);padding:9px 12px;border:1px solid var(--fy-line);border-radius:12px;
+ background-color:#fff;color:var(--fy-label);font-size:var(--fy-font);line-height:20px;margin:6px 0
+}
+.fy #panel .card :is(input:not([type=checkbox]),select,textarea){background-color:#f8f8fa}
+.fy #panel input[readonly]{color:var(--fy-muted)}
+.fy #panel :is(input,textarea,select):focus-visible{outline:2px solid #2f7fd060;outline-offset:1px}
+.fy #panel select,.fy #dlg select{appearance:none;cursor:pointer;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23646469' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+.fy #panel select[aria-expanded=true]{border-color:#96bfe7;box-shadow:0 0 0 3px #2f7fd015}
+.fy #panel .switch{min-height:var(--fy-row);gap:14px;cursor:pointer;border-color:var(--fy-line)}
+.fy #panel .fy-switch{position:relative;width:var(--fy-track);height:var(--fy-track-height);background:var(--fy-off);margin:0 0 0 auto;border:none;flex:none;appearance:none}
+.fy #panel .fy-switch:before{content:none}
+.fy #panel .fy-switch:checked{background:var(--fy-accent)}
+.fy #panel .seg{background:#eaeaf0;border-radius:12px;padding:3px}
+.fy #panel .seg button{justify-content:center}
+.fy #panel .seg button.on{background:white;border-radius:10px;box-shadow:0 1px 4px #1112}
+.fy .sky-options{position:fixed;inset:auto;margin:0;max-width:none;box-sizing:border-box;padding:6px;overflow:auto;background:#fffffff5;border-radius:18px;border:1px solid #dedee6;box-shadow:0 12px 36px #191b321a,0 2px 6px #191b320a;backdrop-filter:blur(13px)}
+.fy .sky-options::backdrop{background:transparent;backdrop-filter:none}
+.fy .sky-options button{display:flex;width:100%;text-align:left;justify-content:flex-start;min-height:38px;border-radius:12px;padding:8px 12px;line-height:20px;white-space:normal;overflow-wrap:anywhere;font-size:14px;color:var(--fy-ink)}
+.fy .sky-options button[aria-selected=true]{background:#edf5ff;color:#195e9a}
+.fy .sky-options button[aria-selected=true]::after{content:"";margin-left:auto;flex:none;width:6px;height:11px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translate(-2px,-1px)}
+.fy .sky-options button:hover{background:#eff0f5}
+.fy .sky-options button:focus-visible{outline:2px solid var(--fy-blue);outline-offset:-2px}
+.fy .sky-options button:disabled{color:var(--fy-disabled)}
+@media(max-width:760px){
+ .fy #panel,.fy #panel.wide{border-radius:var(--fy-sheet) var(--fy-sheet) 0 0}
+ .fy #panel article{padding:14px 14px max(22px,env(safe-area-inset-bottom))}
+ .fy #panel :is(.chip,.dark,.danger),.fy .sky-options button{min-height:42px}
+ .fy #panel .card{border-radius:20px}
+}
+@media(max-width:480px){
+ .fy #panel .bot-actions{gap:6px}
+ .fy #panel :is(.chip,.dark,.danger){padding-inline:10px}
+ .fy #panel .bot-actions button{flex:1;padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce){.fy *{transition-duration:0s!important}}
+@media(prefers-reduced-transparency:reduce){.fy .sky-options,.fy #panel header{background:#fff;backdrop-filter:none}}

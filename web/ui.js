@@ -1,3 +1,4 @@
+paths.importFile='M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5'
 paths.gear='M9 3h6l1 3 3 1 2 5-2 3-1 4-4 1-2 2-4-2-4-1-1-4-2-3 3-5 3-1ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0'
 paths.cube='M12 2L22 7 12 12 2 7ZM2 7v10l10 5 10-5V7M12 12v10'
 paths.back='M15 5l-7 7 7 7'
@@ -10,7 +11,7 @@ const views=['模型与接口','','Bot 管理','Skill 管理','系统提示词',
 function restore(d){if(!d||d.version!==5)return;config=d.config;people=d.people;profile=d.profile;bots=d.bots;rooms=d.rooms;logs=d.logs;topics=d.topics;stars=d.stars;linked.splice(0,linked.length,...d.linked)}
 function snapshot(disk=false){const strip=l=>disk?l:l.map(([who,text,imgs])=>[who,text||(imgs?.length?'[截图未保存]':''),[]]);return JSON.stringify({version:5,config,profile,bots,rooms:rooms.map(r=>({...r,log:strip(r.log)})),people,topics,logs:logs.slice(0,topics.length).map(strip),stars,linked:linked.slice(0,topics.length)})}
 const action=(l,f,c='chip',k='')=>btn(k,f,l,c),card=s=>'<div class=card>'+s+'</div>',info=s=>'<div class=info>'+s+'</div>',note=s=>'<div class=note>'+s+'</div>',head=(s,b='')=>'<div class=row><b>'+s+'</b><div class=end>'+b+'</div></div>',empty=t=>card(info(t)),field=(k,l,v='',type='',ph='')=>`<label>${l}${type=='area'?`<textarea name="${k}" placeholder="${ph}">${esc(v)}</textarea>`:Array.isArray(type)?`<select name="${k}">${type.map((t,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(v)}" placeholder="${ph}" maxlength="100" ${type}>`}</label>`,
-sw=(k,l,v)=>`<label class=switch>${l}<input type=checkbox name="${k}" ${v?'checked':''}></label>`,
+sw=(k,l,v)=>`<label class=switch>${l}<input type=checkbox class=fy-switch role=switch name="${k}" ${v?'checked':''}></label>`,
 seg=(a,i,f)=>'<div class=seg>'+a.map((t,j)=>action(t,f+'('+j+')',i==j?'on':'')).join('')+'</div>'
 function modal(title,html,back='',section=-1,menu=false){
  dlg.close();document.body.classList.remove('open')
@@ -84,10 +85,23 @@ function removeMem(j,i){if(confirm('删除这条记忆？')){config.mem.splice(j
 
 function settings(i){
  let menu=i===undefined;i=i??0;mode=i
- let html='<h2>'+views[i]+'</h2>',p=config.prefs
+ let html='',p=config.prefs
  if(!i)html+=modelHome()
- if(i==2)html+=head('我的顾问',action('新建 Bot','agent()','dark','plus'))+bots.map((n,j)=>card(head('<span class=row>'+av(j)+esc(n)+'</span>',smallBtn('edit','agent('+j+')','编辑'))+info(esc(config.agents[j]?.role||'自定义顾问'))+'<p>'+esc((sources()[config.agents[j]?.src||0]||'未配置')+(config.services[config.agents[j]?.src-1]?' · '+config.services[config.agents[j].src-1].models.split(',')[config.agents[j].model||0]:''))+'</p>'+smallBtn('chat','privateChat('+j+')','私聊')+action('复制配置','agent(-1,false,'+j+')')+(j==config.agent?' <span class=tag>首页默认</span>':action('设为默认','setAgent('+j+');settings(2)')))).join('')
- if(i==3)html+=head('技能库',action('批量导入','batchSkills()')+action('新建 Skill','skill()','dark','plus'))+config.skills.map((d,j)=>card(head(esc(d.name),smallBtn('edit','skill('+j+')','编辑'))+info(esc(d.body.slice(0,110)))+'<small>已绑定 '+config.agents.filter(a=>a.skills?.includes(j)).length+' 位顾问</small>')).join('')
+ if(i===2)html+=head('我的顾问',action('新建 Bot','agent()','dark','plus'))+bots.map((name,j)=>{
+  const agent=config.agents[j]||{},service=config.services[+agent.src-1]
+  const model=service?modelList(service)[+agent.model||0]:config.selected?.[1]
+  const identity='<span class="bot-name">'+av(j)+'<span>'+esc(name)+'</span>'+(j===config.agent?'<small class="tag">首页默认</small>':'')+'</span>'
+  return card(head(identity,smallBtn('edit','agent('+j+')','编辑'))+
+   info(esc(agent.role||'自定义顾问'))+
+   '<p class="model-caption">'+esc(model?(service?service.name:'默认模型')+' · '+model:'尚未配置默认模型')+'</p>'+
+   '<div class="bot-actions">'+smallBtn('chat','privateChat('+j+')','私聊')+
+    smallBtn('copy','agent(-1,false,'+j+')','复制配置')+
+    (j===config.agent?'':smallBtn('star','setAgent('+j+');settings(2)','设为默认'))+'</div>')
+ }).join('')
+ if(i===3)html+=head('技能库',smallBtn('importFile','batchSkills()','批量导入')+action('新建 Skill','skill()','dark','plus'))+
+ config.skills.map((d,j)=>card(head(esc(d.name),smallBtn('edit','skill('+j+')','编辑'))+
+ info(esc(d.body.slice(0,110))+(d.body.length>110?'…':''))+
+ '<small class="skill-count">已绑定 '+config.agents.filter(a=>a.skills?.includes(j)).length+' 位顾问</small>')).join('')
  if(i==4)html+=info('自定义 HER 的角色、沟通风格与分析原则。')+'<h4>系统提示词</h4>'+form(card(field('body','',config.prompt,'area')+info('全局规则适用于所有顾问。留空恢复默认提示词。')),d=>{config.prompt=d.body||'结合已授权的对话，指出可能的误解。不要把推测当作事实。';return ()=>settings(4)},'保存提示词')
  if([5,8].includes(i)){
  let content=[
@@ -216,7 +230,7 @@ function historySearch(){
  const update=()=>{
   const hits=historyHits(q.value,s.value)
   let pos=0
-  out.innerHTML=info('共 '+hits.length+' 条 · 仅检索本地文字')
+  out.innerHTML=info(hits.length?'共 '+hits.length+' 条 · 仅检索本地文字':q.value?'没有匹配记录，试试其他关键词或范围。':'当前范围还没有聊天记录。')
   const more=()=>{
    out.querySelector('.nextPage')?.remove()
    const rows=hits.slice(pos,pos+40)

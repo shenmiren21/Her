@@ -91,3 +91,7 @@ Windows 使用 %LOCALAPPDATA%/HER，macOS 使用 ~/Library/Application Support/H
 ## R11 胶囊流光
 
 聊天输入框、顶部顾问和 Bot 会话标题共用边缘光效。等待首段时循环游走，流式显示正文时切换为呼吸，结束时淡出。关闭流式输出时保持等待动效直至返回。系统启用减少动态效果时使用静态光晕。
+
+## R12 SkyUI
+
+接入 shenmiren21/skyUi 的 Ferry UI 2.6.3 桌面样式，统一表单、弹窗、卡片、开关和操作栏。下拉菜单支持方向键、Enter 确认和 Esc 取消，保留原表单值与变更事件。Bot 默认状态移至名称旁，Skill 管理合并重复标题。安装 Playwright 后设置 CHROME_PATH 为 Chromium 路径，运行 node tests/sky.cjs 验证不同窗口宽度与键盘操作。
