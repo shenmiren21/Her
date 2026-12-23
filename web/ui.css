@@ -46,3 +46,52 @@ footer button[aria-label="设置"]{height:40px;border-radius:50%;color:#343639}b
 #copyProbe[hidden]{display:none}
 .hero img{filter:none}
 #app button:focus-visible,#panel button:focus-visible{outline:2px solid #139fe8;outline-offset:2px}
+
+/* Two counter-moving highlights trace the long edges without rotating a large texture. */
+#app main header :is(.badge,.room-title){
+ overflow:visible;max-width:58vw;overflow-wrap:anywhere;white-space:normal;
+ border-radius:24px;min-height:36px;padding:6px 15px;gap:7px;font-size:13px;
+ color:#282833;box-shadow:0 3px 11px #20375a0e;border:1px solid #ebedf1;
+}
+#app main header .room-title .av{width:24px;height:24px}
+#app :is(.compose>.box,main header .badge,main header .room-title){
+ --light:.23;--spread:5px;
+ --spectrum:linear-gradient(90deg,transparent 34%,#ffa7c5 39%,#ffdc7e 44%,#72ebbc 50%,#65dfff 56%,#b7a1ff 61%,transparent 66%);
+ position:relative;isolation:isolate;background:white
+}
+#app main header :is(.badge,.room-title){--spectrum:linear-gradient(90deg,transparent 24%,#ffa7c5 32%,#ffdc7e 41%,#72ebbc 50%,#65dfff 59%,#b7a1ff 68%,transparent 76%);--light:.68;--spread:3px}
+#app :is(.compose>.box,main header .badge,main header .room-title)::before{
+ content:"";position:absolute;pointer-events:none;inset:-3px;border-radius:inherit;
+ z-index:-2;background:var(--spectrum) no-repeat,var(--spectrum) no-repeat;
+ background-size:200% 56%;background-position:74% top,-100% bottom;
+ opacity:var(--light);filter:blur(var(--spread));transition:opacity .38s ease
+}
+#app :is(.compose>.box,main header .badge,main header .room-title)::after{
+ content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;
+ z-index:-1;background:linear-gradient(#fffefefc,#fff);
+}
+#app :is(.compose>.box,main header .badge,main header .room-title):is(:hover,:focus-within)::before{opacity:.92}
+@keyframes her-orbit{
+ 0%,100%{background-position:100% top,160% bottom}
+ 18%{background-position:53% top,160% bottom}
+ 18.01%{background-position:53% top,-60% bottom}
+ 38%{background-position:0% top,-60% bottom}
+ 50%{background-position:-60% top,0% bottom}
+ 68%{background-position:-60% top,47% bottom}
+ 68.01%{background-position:160% top,47% bottom}
+ 88%{background-position:160% top,100% bottom}
+}
+@keyframes her-breathe{0%,100%{opacity:.56}50%{opacity:1}}
+@keyframes her-settle{from{opacity:.95}to{opacity:var(--light)}}
+body.her-thinking #app :is(.compose>.box,main header .badge,main header .room-title)::before{
+ opacity:1;animation:her-orbit 3s linear infinite;
+}
+body.her-writing #app :is(.compose>.box,main header .badge,main header .room-title)::before{
+ background-position:15% top,85% bottom;animation:her-breathe 2.3s ease-in-out infinite
+}
+body.her-settling #app :is(.compose>.box,main header .badge,main header .room-title):not(:hover,:focus-within)::before{
+ animation:her-settle .75s ease-out
+}
+@media(prefers-reduced-motion:reduce){
+ body:is(.her-thinking,.her-writing,.her-settling) #app :is(.compose>.box,main header .badge,main header .room-title)::before{animation:none;transition:none}
+}

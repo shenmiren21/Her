@@ -92,11 +92,14 @@ function paintSend(b,busy){
  b.title=busy?'停止生成':'发送'
  b.innerHTML=busy?'<span class="stop-square" aria-hidden="true"></span>':icon('up')
 }
+function glowPhase(phase){
+ for(const state of ['thinking','writing','settling'])document.body.classList.toggle('her-'+state,state===phase)
+}
 async function send(){
  if(active){stopRequested=true;for(const k of running)api().Cancel(k);return}
  const text=msg.value.trim()
  if(!text&&!photos.length)return
- active=true;stopRequested=false
+ active=true;stopRequested=false;glowPhase("thinking")
  const target=page===1?room():null,who=target?target.m:[config.agent],mentioned=who.filter(i=>text.endsWith('@'+bots[i])||text.includes('@'+bots[i]+' '))
  const current=target?target.log:logs[id]||[],index=current.length
  try{
@@ -117,6 +120,7 @@ async function send(){
  const off=window.runtime.EventsOn('her:'+key,delta=>{
  if(config.prefs.stream===false)return
  if(!delta)return
+ if(!result)glowPhase('writing')
  result+=delta;if(node)node.textContent=result
  feed.scrollTop=feed.scrollHeight
  })
@@ -129,7 +133,7 @@ async function send(){
  }))
  await persist()
  }catch(e){alert(String(e))}
- finally{active=false;unlockUI();if(current.length!==index)render()}
+ finally{active=false;unlockUI();if(current.length!==index)render();glowPhase('settling')}
 }
 function lockUI(){
  for(const el of document.querySelectorAll('#app button:not([aria-label="发送"]),#app textarea')){el.disabled=true;el.dataset.lock='1'}
@@ -437,7 +441,7 @@ function diagnostics(){
   const back=panel.querySelector('header [aria-label="返回"]')
   if(back)back.disabled=true
   copy.textContent='复制报告'
-  const tasks=new Set(),report=['HER R10 · 本机自检'],results=[]
+  const tasks=new Set(),report=['HER R11 · 本机自检'],results=[]
   const total=planned()
   if(!text.checked)report.push('三路并发 · 未检测')
   if(!image.checked)report.push('图片读数 · 未检测')
