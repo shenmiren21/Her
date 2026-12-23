@@ -36,6 +36,11 @@ const {pathToFileURL}=require('node:url')
  listeners['her:'+k](code.slice(2))
  return code
  }
+ if(window.hold){
+ await new Promise(done=>window.releaseFirst=done)
+ listeners['her:'+k]('正在分析')
+ await new Promise(done=>window.releaseLast=done)
+ }
  listeners['her:'+k]('分析')
  return '分析 [M1]。\n建议回复：下周见'
  }}}}
@@ -64,8 +69,18 @@ const {pathToFileURL}=require('node:url')
  await close()
  await p.locator('aside').getByText('小林',{exact:true}).click()
  await form.getByText('新建分析',{exact:true}).click()
+ await p.evaluate(()=>window.hold=true)
  await p.locator('#msg').fill('如何回复');await p.locator('#msg').press('Enter')
+ await p.locator('.thinking-dots').waitFor()
+ assert.equal(await p.locator('.thinking-dots i').count(),3)
+ assert.equal(await p.locator('.reply-actions').count(),0)
+ assert.equal(await p.locator('.stop-square').count(),1)
+ await p.evaluate(()=>window.releaseFirst())
+ await p.getByText('正在分析',{exact:true}).waitFor()
+ assert.equal(await p.locator('.thinking-dots,.reply-actions').count(),0)
+ await p.evaluate(()=>{window.hold=false;window.releaseLast()})
  await p.locator('.reply-actions').waitFor()
+ assert.equal(await p.locator('.stop-square').count(),0)
  await p.evaluate(()=>window.failSave=true)
  await click('收藏')
  await p.waitForFunction(()=>document.body.innerText.includes('已收藏')||document.body.innerText.includes('重试保存'))

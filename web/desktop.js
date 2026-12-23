@@ -83,21 +83,31 @@ function prepare(i,history,text,images,person,isBot){
  messages.push({role:'user',content:images.length?[{type:'text',text:text||'请分析聊天截图'},...images.map(url=>({type:'image_url',image_url:{url}}))]:text})
  return JSON.stringify({model,messages,stream:true,temperature:+service.temp,max_tokens:+service.tokens})
 }
+const waitingRows=new WeakSet()
+const thinkingDots='<span class="thinking-dots" role="status" aria-label="正在思考"><i></i><i></i><i></i></span>'
+let stopRequested=false
+function paintSend(b,busy){
+ if(!b)return
+ b.setAttribute?.('aria-label',busy?'停止生成':'发送')
+ b.title=busy?'停止生成':'发送'
+ b.innerHTML=busy?'<span class="stop-square" aria-hidden="true"></span>':icon('up')
+}
 async function send(){
- if(active){for(const k of running)api().Cancel(k);return}
+ if(active){stopRequested=true;for(const k of running)api().Cancel(k);return}
  const text=msg.value.trim()
  if(!text&&!photos.length)return
- active=true
+ active=true;stopRequested=false
  const target=page===1?room():null,who=target?target.m:[config.agent],mentioned=who.filter(i=>text.endsWith('@'+bots[i])||text.includes('@'+bots[i]+' '))
  const current=target?target.log:logs[id]||[],index=current.length
  try{
  lockUI()
  const pics=await Promise.all(photos.map(asData))
+ if(stopRequested)return
  const plans=(mentioned.length?mentioned:who).map(i=>({i,req:prepare(i,current,text,pics,target?-1:linked[id],!!target)}))
  if(!target&&id<0){id=logs.length;logs.push(current)}
  current.push([-1,text,pics])
  photos.forEach(url=>URL.revokeObjectURL(url));photos=[]
- for(const plan of plans)current.push([plan.i,'…'])
+ for(const plan of plans){const row=[plan.i,'…'];waitingRows.add(row);current.push(row)}
  render();lockUI()
  await Promise.all(plans.map(async({i,req},k)=>{
  const key=Date.now()+'-'+i,entry=current[index+1+k]
@@ -106,12 +116,16 @@ async function send(){
  let result=''
  const off=window.runtime.EventsOn('her:'+key,delta=>{
  if(config.prefs.stream===false)return
+ if(!delta)return
  result+=delta;if(node)node.textContent=result
  feed.scrollTop=feed.scrollHeight
  })
  try{entry[1]=await api().Chat(key,req)}
  catch(e){entry[1]='请求失败：'+String(e)}
- finally{off();running.delete(key)}
+ finally{
+  off();running.delete(key);waitingRows.delete(entry)
+  if(node)node.textContent=entry[1]
+ }
  }))
  await persist()
  }catch(e){alert(String(e))}
@@ -119,17 +133,24 @@ async function send(){
 }
 function lockUI(){
  for(const el of document.querySelectorAll('#app button:not([aria-label="发送"]),#app textarea')){el.disabled=true;el.dataset.lock='1'}
- const b=$('#app [aria-label="发送"]');if(b)b.textContent='■'
+ paintSend($('#app [aria-label="发送"]'),true)
 }
 function unlockUI(){
  document.querySelectorAll('[data-lock]').forEach(el=>{el.disabled=false;delete el.dataset.lock})
- const b=$('#app [aria-label="发送"]');if(b)b.innerHTML=icon('up')
+ paintSend($('#app [aria-label="停止生成"]'),false)
 }
-function analysisBody(i,s){
+function analysisBody(i,s,waiting){
+ const heading='<h3 class="analysis-title">'+esc(bots[i])+' 的分析</h3>'
+ if(waiting)return heading+'<div class="bodytext">'+thinkingDots+'</div>'
  if(s.startsWith('请求失败：'))return '<h3>'+esc(bots[i])+'</h3><p class=failed-response role=alert>'+esc(s)+'</p>'
 
- const parts=s.split(/\n+建议回复[：:]/),answer=parts.length>1?parts.pop().trim():s
- return '<h3>'+esc(bots[i])+' 的分析</h3><span class=bodytext>'+esc(parts.join('\n'))+'</span><div class=box><b>'+(answer===s?'分析结果':'建议回复')+'</b><p>'+esc(answer)+'</p><div class=reply-actions>'+smallBtn('copy','copyText(this)','复制')+smallBtn('heart','saveStar(this)','收藏')+'</div></div>'
+ const parts=s.split(/(?:^|\n+)建议回复[：:]/)
+ const hasReply=parts.length>1&&!!parts.at(-1).trim()
+ const answer=hasReply?parts.pop().trim():s
+ const intro=hasReply?parts.join('\n').trim():''
+ const actions='<div class=reply-actions>'+smallBtn('copy','copyText(this)','复制')+smallBtn('heart','saveStar(this)','收藏')+'</div>'
+ return heading+(intro?'<div class=bodytext>'+esc(intro)+'</div>':'')+
+ (hasReply?'<div class="box suggestion"><b>建议回复</b><p>'+esc(answer)+'</p>'+actions+'</div>':'<p class=bodytext>'+esc(answer)+'</p>'+actions)
 }
 async function init(){
  try{
