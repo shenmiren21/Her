@@ -3,6 +3,23 @@ paths.gear='M9 3h6l1 3 3 1 2 5-2 3-1 4-4 1-2 2-4-2-4-1-1-4-2-3 3-5 3-1ZM16 12a4 
 paths.cube='M12 2L22 7 12 12 2 7ZM2 7v10l10 5 10-5V7M12 12v10'
 paths.back='M15 5l-7 7 7 7'
 labels.push('Bot 管理','Skill 管理')
+paths.contacts='M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20c0-8 16-8 16 0M17 5q5 3 0 6m2 4q3 1 3 5'
+paths.saved='M5 5q0-2 2-2h10q2 0 2 2v16l-7-5-7 5Z'
+paths.drive='M3 14l3-10h12l3 10v4q0 2-2 2H5q-2 0-2-2ZM3 14h18m-4 3h.1'
+const spaceEntries=[
+ ['person','称呼、性格与表达习惯'],['contacts','管理联系人与关系档案'],
+ ['chat','查找聊天片段与 Bot 会话'],['chart','回顾你们的关系变化'],
+ ['heart','查看保存的重要细节'],['clock','回看历次对话分析'],
+ ['edit','完善你的沟通偏好'],['saved','重温收藏的回复'],
+ ['bot','配置顾问角色与模型'],['star','管理技能与顾问绑定']
+]
+function spaceHome(){
+ return '<div class="space-home"><h2>我的空间<span>'+icon('drive')+'本地存储</span></h2><div class="grid">'+
+ labels.map((name,i)=>{
+  const [glyph,description]=spaceEntries[i]
+  return '<button class="tile" style="--tone:'+colors[i%8]+'" onclick="space('+i+')" aria-label="'+name+'"><i aria-hidden="true">'+icon(glyph)+'</i><span>'+name+'<small>'+description+'</small></span>'+icon('back')+'</button>'
+ }).join('')+'</div></div>'
+}
 const $=q=>document.querySelector(q),key='her.ui.v5', panel=document.body.appendChild(document.createElement('dialog'))
 panel.id='panel'
 let config={agent:0,services:[],bridges:[],skills:[{name:'对话分析',body:'区分已知事实、推测与其他解释。'},{name:'回复建议',body:'根据表达习惯，给出自然、尊重边界的回复。'}],agents:[{role:'私人顾问',skills:[0,1]},{role:'轻松表达',skills:[1]},{role:'沟通策略',skills:[0]}],mem:[],people:{},prefs:{},prompt:'结合已授权的对话，指出可能的误解。不要把推测当作事实。'}
@@ -44,7 +61,7 @@ function render(){
  if(id>=0&&id<topics.length)feed.querySelectorAll('.reply-actions,.failed-response').forEach((el,k)=>!el.classList.contains('failed-response')&&el.insertAdjacentHTML('beforeend',smallBtn('edit','feedback('+k+')','实际反馈')))
  if(id>=0)feed.querySelector('center').innerHTML=smallBtn('cube','contextView()','上下文详情')+'<small>Magpie · 本机网关</small>'
  }
- if(page===2)feed.querySelector('h2').insertAdjacentHTML('beforeend',' <span class=tag>本地存储</span>')
+
  if(page==1&&id<0)$('#search').placeholder='搜索 Bot 或群聊'
  if(page==1&&id>=0&&room().m.length>1) $('.mention').title='指定成员回复'
 }

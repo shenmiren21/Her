@@ -95,3 +95,7 @@ Windows 使用 %LOCALAPPDATA%/HER，macOS 使用 ~/Library/Application Support/H
 ## R12 SkyUI
 
 接入 shenmiren21/skyUi 的 Ferry UI 2.6.3 桌面样式，统一表单、弹窗、卡片、开关和操作栏。下拉菜单支持方向键、Enter 确认和 Esc 取消，保留原表单值与变更事件。Bot 默认状态移至名称旁，Skill 管理合并重复标题。安装 Playwright 后设置 CHROME_PATH 为 Chromium 路径，运行 node tests/sky.cjs 验证不同窗口宽度与键盘操作。
+
+## R13 我的空间
+
+保留十个入口和原顺序，桌面端显示用途说明，紧凑窗口自动适配。键盘焦点框移到卡片内侧。tests/sky.cjs 增加六种窗口宽度的空间布局与焦点检查。
