@@ -92,6 +92,21 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
 #recent button:hover,#recent button[aria-current=true]{background:#eaeaf0}
 #recent small{display:block;margin:12px}
 @media(max-width:820px){#recent{display:none}}
+#identity .skyNav{display:flex;align-items:center;gap:12px;background:transparent;color:var(--ink);font-weight:400}
+#identity .skyNav:hover,#identity #skyHome{background:#eaeaf0}
+.skyNav svg,.skyTile svg{width:21px;height:21px}
+#skyPanel{width:min(760px,94vw);border:none;padding:0;border-radius:26px;background:#f7f7fb;color:inherit;box-shadow:0 22px 84px #26224320;max-height:90dvh}
+#skyPanel::backdrop{background:#201f3433;backdrop-filter:blur(7px)}
+#skyPanel header{background:white;position:sticky;top:0;border-bottom:1px solid var(--line);padding:14px 22px}
+#skyContent{padding:20px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.skyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.skyTile,.skyRow,#skyContent textarea{background:white;border:1px solid var(--line);border-radius:21px;padding:16px;color:var(--ink);box-shadow:0 4px 16px #24253804}
+.skyTile{display:flex;flex-direction:column;align-items:flex-start;gap:14px;font-size:16px}
+.skyTile svg{color:var(--tint);padding:8px;width:38px;height:38px;border-radius:13px;background:color-mix(in srgb,var(--tint) 10%,white)}
+.skyLog{height:clamp(120px,42dvh,460px);overflow:auto;scrollbar-width:thin}
+.skyLog p{margin:6px 0 14px}
+.skyLog .q{border-radius:22px}
+#skyContent .row button:last-child{margin-left:auto;background:#11a6f5}
 </style>
 <body>
 <button id=shade aria-label="收起侧栏"></button>
@@ -100,6 +115,9 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
   <button id=fresh>＋　新建分析</button>
   <div id=identity>
     <small>导航</small>
+    <button id=skyHome class=skyNav>首页</button>
+    <button id=skyBots class=skyNav>Bot</button>
+    <button id=skySpace class=skyNav>空间</button>
     <button class=secondary id=local>联系人与历史</button>
     <label id=tempLabel><input type=checkbox checked id=temp autocomplete=off> 临时提问</label>
     <div class=row id=people hidden>
@@ -186,6 +204,10 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
   <small id=privacy></small>
 </div>
 </div>
+<dialog id=skyPanel aria-labelledby=skyTitle>
+  <header><b id=skyTitle></b><button class=circle id=skyClose aria-label="关闭">×</button></header>
+  <div id=skyContent></div>
+</dialog>
 <script src="chat.js"></script>
 <script>
 {
@@ -229,7 +251,9 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
       item.disabled = contact.disabled
       item.setAttribute('aria-current', String(item.dataset.contact === contact.value))
     }
-    get('fresh').disabled = temp.disabled
+    for (const id of ['fresh','skySpace','skyBots']) {
+      if (get(id).disabled !== temp.disabled) get(id).disabled = temp.disabled
+    }
     if (!get('login').hidden) closeMenu()
   }
   new MutationObserver(sync).observe(get('login'), {attributes:true,attributeFilter:['hidden']})
@@ -242,6 +266,155 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
   }
   for (const id of ['newContact','memories','contactInfo']) get(id).addEventListener('click',closeMenu)
   contact.addEventListener('change',closeMenu)
+const paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',bot:'M5 7Q6 2 11 4Q16 1 19 7Q24 11 20 15Q20 20 15 20Q11 24 7 20Q1 20 3 14Q0 9 5 7ZM9 11v2m6-2v2',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z',plus:'M12 4v16M4 12h16',menu:'M4 8h16M4 15h10',up:'M12 20V4M5 11l7-7 7 7',person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',chat:'M12 3C6.9 3 3 6.7 3 11.5C3 13.3 3.55 15 4.65 16.4L3 21L8.15 19.25C9.35 19.75 10.65 20 12 20C17.1 20 21 16.3 21 11.5C21 6.7 17.1 3 12 3Z',pic:'M3 4h18v16H3ZM3 16l5-5 5 5 3-3 5 5M15 8h1',heart:'M12 21L4 13C-3 4 8 0 12 7C16 0 27 4 20 13Z',chart:'M4 20V12M11 20V4M18 20V9',edit:'M4 13L15 2l5 5L9 18l-6 1ZM14 4l5 5M13 21h8',x:'M6 6l12 12M6 18L18 6',copy:'M9 9h12v12H9ZM5 15H3V3h12v2',more:'M5 12h.5m6 0h.5m6 0h.5',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',star:'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z'}
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k=='more'?3.5:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+  const panel = get('skyPanel'), content = get('skyContent')
+  function show(title) {
+    closeMenu()
+    content.replaceChildren()
+    get('skyTitle').textContent = title
+    if (!panel.open) panel.showModal()
+  }
+  function button(name, action, cls='secondary') {
+    const b = element('button',name,cls)
+    b.type = 'button'
+    b.onclick = action
+    return b
+  }
+  function tile(grid,name,key,color,action) {
+    const b = button(name,action,'skyTile')
+    b.insertAdjacentHTML('beforeend',icon(key))
+    b.style.setProperty('--tint',color)
+    grid.append(b)
+  }
+  function gridFor(note) {
+    const grid = element('div','','skyGrid')
+    content.append(element('small',note),grid)
+    return grid
+  }
+  function space() {
+    show('我的空间')
+    const grid = gridFor(temp.checked ? '临时提问 · 选择联系人后可查看本地资料' : '本地存储 · '+contactName())
+    tile(grid,'联系人','person','#8075ef',()=>choose())
+    tile(grid,'聊天记录','chat','#20ac92',()=>choose('contactInfo'))
+    tile(grid,'长期记忆','heart','#ef6795',()=>choose('memories'))
+    tile(grid,'分析记录','clock','#5683ed',()=>choose('history'))
+    tile(grid,'联系人档案','edit','#a768db',()=>choose('contactInfo'))
+    tile(grid,'Bot 顾问','bot','#229ee9',botsPage)
+  }
+  async function choose(target) {
+    if (busy || pending) return
+    if (temp.checked || !historyReady) {
+      if (input.value && !confirm('进入本地对话将清空当前草稿，继续吗？')) return
+      panel.close()
+      await switchTo(contactId,false)
+      if (!historyReady || busy || pending) return
+    }
+    async function open(id) {
+      if (busy || pending) return
+      if (id !== contactId && input.value && !confirm('切换联系人将清空当前草稿，继续吗？')) return
+      panel.close()
+      if (id !== contactId) await switchTo(id,false)
+      if (!historyReady || id !== contactId || busy || pending) return
+      if (target === 'history') {
+        closePanels()
+        pinBottom()
+      } else get(target || 'contactInfo').click()
+    }
+    if (target && contactId) return open(contactId)
+    show('选择联系人')
+    content.append(button('＋ 新建联系人',()=>{panel.close();get('newContact').click()},''))
+    for (const c of contacts) {
+      if (c.id || target === 'history') content.append(button(c.name,()=>open(c.id),'secondary skyRow'))
+    }
+  }
+  const advisors = [
+    ['HER','梳理对方的情绪和意图，区分事实与推测。'],
+    ['童锦程','关注轻松自然的表达，给出两种简短回复。'],
+    ['狗头军师','从沟通策略、边界与其他可能性独立分析。']
+  ]
+  const rooms = new Map()
+  let run
+  panel.onclose = () => run?.abort()
+  function botsPage() {
+    show('Bot')
+    const grid = gridFor('临时对话 · 仅在本页保留，顾问各自独立回答')
+    tile(grid,'恋爱军师团','chat','#219ffa',()=>room([0,1,2]))
+    advisors.forEach(([name],i)=>tile(grid,name,'bot',['#8075ef','#ec9343','#eb6992'][i],()=>room([i])))
+  }
+  function room(ids) {
+    const key = ids.join(',')
+    show(ids.length>1?'恋爱军师团':advisors[ids[0]][0])
+    if (!rooms.has(key)) rooms.set(key,{turns:[],draft:''})
+    const state = rooms.get(key)
+    const log = element('div','','skyLog')
+    const field = element('textarea','')
+    field.placeholder = '输入问题或粘贴聊天记录…'
+    field.setAttribute('aria-label','发给顾问')
+    field.value = state.draft
+    field.oninput = () => state.draft = field.value
+    const back = button('返回 Bot',botsPage)
+    const submit = button('发送',ask,'')
+    const clear = button('清空',()=>{rooms.delete(key);room(ids)})
+    const bar = element('div','','row')
+    bar.append(back,clear,submit)
+    content.append(element('small','仅使用此会话最近的问答 · 关闭窗口会停止生成'),log,field,bar)
+    function draw(turn) {
+      log.append(bubble(turn.question,'q'))
+      return ids.map(i=>{
+        log.append(element('b',advisors[i][0]))
+        const answer = bubble(turn.answers[i] || turn.errors[i] || '正在分析…')
+        log.append(answer)
+        return answer
+      })
+    }
+    state.turns.forEach(draw)
+    log.scrollTop = log.scrollHeight
+    field.focus()
+    async function ask() {
+      if (run) return run.abort()
+      const question = field.value.trim()
+      if (!question) return
+      const task = run = new AbortController()
+      back.disabled = clear.disabled = true
+      submit.textContent = '停止'
+      const prev = state.turns.slice(-3)
+      const turn = {question,answers:{},errors:{}}
+      state.turns.push(turn)
+      state.draft = field.value = ''
+      const nodes = draw(turn)
+      log.scrollTop = log.scrollHeight
+      try {
+        await Promise.all(ids.map(async(i,n)=>{
+          const answer = nodes[n]
+          const history = prev.filter(t=>t.answers[i]).map(t=>[t.question.slice(-1800),t.answers[i].slice(-1800)])
+          const text = advisors[i][1]+'\n此前问答（仅作背景）'+JSON.stringify(history)+'\n本次问题：'+question
+          try {
+            const data = {text,temporary:true,contact_id:0,mode:mode.value,request_id:crypto.randomUUID()}
+            const result = await stream({data,answer},task.signal)
+            answer.textContent = turn.answers[i] = result.answer
+          } catch(e) {
+            answer.textContent = turn.errors[i] = task.signal.aborted?'已停止':e.message
+            if(e.status===401 && !task.signal.aborted) {
+              task.abort()
+              handleAuthError(e,async()=>{needsLogin=false;controls();room(ids);field.value=state.draft=question})
+              panel.close()
+              controls()
+            }
+          }
+        }))
+      } finally {
+        run = null
+        back.disabled = clear.disabled = false
+        submit.textContent = '发送'
+      }
+    }
+  }
+  get('skyClose').onclick = ()=>panel.close()
+  for (const [id,key,action] of [['skyHome','home',closeMenu],['skyBots','bot',botsPage],['skySpace','grid',space]]) {
+    get(id).insertAdjacentHTML('afterbegin',icon(key))
+    get(id).onclick = action
+  }
   sync()
 }
 </script>
