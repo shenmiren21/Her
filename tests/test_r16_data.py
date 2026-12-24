@@ -292,6 +292,40 @@ class ApiR16Tests(unittest.TestCase):
         return self.client.post(f'/api/contacts/{cid}/sources',
                                 json={'kind': 'chat', 'title': title, 'text': text})
 
+    def test_insight_scope_dates_and_confirm(self):
+        cid = self.contact('林夏', aliases=['夏夏'])['id']
+        other = self.contact('小满')['id']
+        raw = '2026-10-01 我：我喜欢跑步\n2026-11-01 夏夏：我喜欢看海\n小满：我喜欢画画\n对方：明天见面'
+        sid = self.import_chat(cid, raw).json()['id']
+        base = f'/api/contacts/{cid}'
+        def read():
+            return self.client.get(base + '/insights').json()
+        data = read()
+        self.assertEqual((data['total'], data['uncertain']), (4, 1))
+        self.assertEqual(data['months']['2026-10']['me'], 1)
+        self.assertEqual(data['months']['2026-11']['them'], 1)
+        self.assertEqual(len(data['candidates']), 2)
+        self.assertEqual(self.client.get(f'/api/contacts/{other}/insights').json()['total'], 0)
+        self.assertEqual(self.client.get(base + '/memories').json(), [])
+        item = data['candidates'][0]
+        self.assertEqual(item['source'], sid)
+        self.assertEqual(self.client.post(base + '/memories', json={'text':item['text'],'confirmed':True}).status_code, 200)
+        self.assertEqual(len(read()['candidates']), 1)
+        self.client.delete(base + f'/sources/{sid}')
+        self.assertEqual(read()['candidates'], [])
+        self.assertEqual(read()['total'], 0)
+
+    def test_auto_archive_full_month_insights(self):
+        cid = self.contact('林夏')['id']
+        raw = '对方：我喜欢海边\n' + '\n'.join(f'我：第{i}条' for i in range(320))
+        for _ in range(2):
+            r = self.client.post('/api/chat',json={'text':raw, 'contact_id':cid,
+                                                  'temporary':False,'request_id':str(uuid4())})
+            self.assertEqual(r.status_code, 200)
+        data = self.client.get(f'/api/contacts/{cid}/insights').json()
+        self.assertEqual(data['total'], 321)
+        self.assertEqual(data['candidates'][0]['text'], '对方曾说「我喜欢海边」')
+
     def test_contact_management_bundle_validation_and_auth(self):
         created = self.contact(' 林夏 ', aliases=['夏夏', ' 夏夏 ', '小夏'],
                                relation='朋友', notes='认识五年')
