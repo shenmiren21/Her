@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>HER · 文字对话</title>
+<title>HER · 私人顾问</title>
 <link rel=icon href=her.svg>
 <style>
 *{box-sizing:border-box}
@@ -49,11 +49,58 @@ output{overflow-wrap:anywhere;max-height:20dvh;overflow:auto;padding:8px;color:#
 @media(max-width:365px){#compactLabel{order:4;flex-basis:100%}}
 @media(max-width:620px){header{padding:9px 14px}header img{width:32px}header b{font-size:18px}#shell{padding:10px 12px max(8px,env(safe-area-inset-bottom))}#people{order:3;flex:1 0 100%}#identity{gap:6px}#contact{max-width:none}button{padding:9px 12px}#compose{padding:12px}#ideas{margin-top:8px}#ideas button{padding:8px 10px}#shortcut{display:none}p{padding:10px 13px}#privacy{font-size:12px}.panel{padding:10px}}
 @media(max-height:620px){#welcome img,#ideas,#privacy,header small{display:none}header{padding-block:4px}#shell{min-height:auto}#stage{min-height:74px}#compose{padding:8px}#message{height:42px}.panel{max-height:46dvh}}
+/* HER SkyUI */
+:root{--ink:#202127;--accent:#24252b;--sub:#73747f;--line:#e6e6ec;--pale:#eeeefa}
+body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:white;flex-direction:row}
+aside{width:266px;flex:none;background:#f7f7fa;border-right:1px solid #ededf2;padding:23px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.logo{font:bold 24px Arial;letter-spacing:2px;padding:0 10px 13px}
+#workspace{min-width:0;flex:1;display:flex;flex-direction:column;background:radial-gradient(ellipse 50% 38% at 50% 38%,#f1efff,#f6faff80 62%,transparent),white}
+header{padding:18px 26px;justify-content:space-between;border:0;background:transparent}
+header strong{font-weight:500;color:#6255ac;background:#f1effb;border-radius:20px;padding:5px 12px;font-size:13px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shell{width:min(764px,100%);min-height:0;padding-top:0}
+.circle,.secondary,#ideas button,#mode,.panel,#compose{background:#ffffffde;border:1px solid #e5e5ec;box-shadow:0 5px 20px #25214c07,0 1px 3px #25214c05;color:var(--ink)}
+.circle,#send,#stop{display:grid;place-items:center;min-width:0;width:42px;height:42px;padding:0;border-radius:50%;flex:none}
+#identity{display:flex;align-items:stretch;flex-direction:column;border:0;gap:10px}
+#identity small{margin:14px 12px 0}
+#identity button,#people select{padding:11px 13px;border-radius:13px;text-align:left;width:100%;font-size:15px}
+#identity button[aria-pressed=true]{background:#eaeaf0;font-weight:600}
+#people{flex:auto;order:initial}
+#contact{flex:auto;width:100%}
+#hint{margin:auto 0 0;padding:14px 10px;border-top:1px solid var(--line)}
+#hint div{position:static;width:auto}
+#hint summary{cursor:pointer}
+#compose{border-radius:28px;background:white;box-shadow:0 6px 28px #25214c09}
+#message{height:60px;font-size:15px}
+#mode{border-radius:24px}
+#send,#stop,.q{background:#11a6f5;color:white}
+#send:disabled{color:#868690;background:#f2f3f7}
+main p{background:transparent;border:0;padding:8px 0;max-width:100%;font-size:15px}
+main .q{padding:11px 17px;max-width:85%;border-radius:24px}
+#welcome img{width:min(118px,15dvh)}
+#ideas button{border-radius:22px;font-weight:400}
+#shade{display:none}
+@media(min-width:821px){body.fold aside{display:none}}
+@media(max-width:820px){
+ aside{position:fixed;inset:0 auto 0 0;z-index:5;max-width:86vw}
+ body:not(.open) aside{display:none}
+ body.open #shade{display:block;position:fixed;inset:0;background:#16152f38;backdrop-filter:blur(6px);z-index:4;border-radius:0}
+ header{padding:12px 16px}#shortcut{display:none}#message{height:50px}
+}
+@media(max-height:620px){header{padding-block:5px}#message{height:38px}}
+#recent button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;color:var(--ink);font-weight:400;overflow-wrap:anywhere}
+#recent button:before{content:"";width:9px;height:9px;border-radius:50%;background:#bcb5ef;flex:none}
+#recent button:hover,#recent button[aria-current=true]{background:#eaeaf0}
+#recent small{display:block;margin:12px}
+@media(max-width:820px){#recent{display:none}}
 </style>
 <body>
-<header><img width=40 src=her.svg alt=""><b>HER</b><small>文字对话</small><a href="/demo.html">查看原型 ↗</a></header>
-<div id=shell>
-  <div id=identity class=row>
+<button id=shade aria-label="收起侧栏"></button>
+<aside id=sidebar>
+  <div class="logo row"><img width=40 src=her.svg alt="">HER</div>
+  <button id=fresh>＋　新建分析</button>
+  <div id=identity>
+    <small>导航</small>
+    <button class=secondary id=local>联系人与历史</button>
     <label id=tempLabel><input type=checkbox checked id=temp autocomplete=off> 临时提问</label>
     <div class=row id=people hidden>
       <select id=contact aria-label="当前联系人"></select>
@@ -63,6 +110,15 @@ output{overflow-wrap:anywhere;max-height:20dvh;overflow:auto;padding:8px;color:#
     </div>
     <details id=hint><summary>隐私说明</summary><div id=policy></div></details>
   </div>
+  <div id=recent></div>
+</aside>
+<div id=workspace>
+<header>
+  <button class=circle id=menu aria-label="切换侧栏" aria-controls="sidebar"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 15h10"/></svg></button>
+  <strong id=session></strong>
+  <button class=circle aria-label="隐私说明" id=options>•••</button>
+</header>
+<div id=shell>
   <form class=panel id=createContact hidden autocomplete=off>
     <input id=contactName maxlength=40 required placeholder="联系人昵称" aria-label="联系人昵称">
     <button id=createButton>创建并切换</button><button class=secondary type=button id=closeCreate>取消</button>
@@ -123,11 +179,70 @@ output{overflow-wrap:anywhere;max-height:20dvh;overflow:auto;padding:8px;color:#
       <select id=mode aria-label="模型模式"><option value=auto>自动选择</option><option value=default>默认模型</option><option value=fast>快速模式</option><option value=quality>质量优先</option></select>
       <label id=compactLabel hidden><input id=compact type=checkbox autocomplete=off aria-describedby=compactHint> 精简上下文</label>
       <small id=shortcut>Ctrl / ⌘ + Enter 发送</small>
-      <button id=send disabled>发送 ↑</button><button id=stop type=button hidden>停止生成</button>
+      <button id=send disabled aria-label="发送"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button><button id=stop type=button hidden aria-label="停止生成">■</button>
     </div>
     <small id=compactHint hidden>仅使用最近最多 3 轮完整问答，按关键词优先选择最多 4 条已确认记忆。可能遗漏细节，历史原文不变。</small>
   </form>
   <small id=privacy></small>
 </div>
+</div>
 <script src="chat.js"></script>
+<script>
+{
+  const get = id => document.getElementById(id)
+  const mobile = matchMedia('(max-width:820px)')
+  const closeMenu = () => {
+    document.body.classList.remove('open')
+    get('menu').setAttribute('aria-expanded', String(!mobile.matches && !document.body.classList.contains('fold')))
+  }
+  get('menu').onclick = () => {
+    document.body.classList.toggle(mobile.matches ? 'open' : 'fold')
+    get('menu').setAttribute('aria-expanded', String(get('sidebar').offsetWidth > 0))
+  }
+  get('options').onclick = () => {
+    if (!get('sidebar').offsetWidth) get('menu').click()
+    get('hint').open = !get('hint').open
+    get('hint').scrollIntoView({block:'nearest'})
+  }
+  get('shade').onclick = closeMenu
+  mobile.onchange = closeMenu
+  closeMenu()
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
+  const sync = () => {
+    const title = temp.checked ? '临时提问' : contact.selectedOptions[0]?.textContent || '本地对话'
+    if(get('session').textContent !== title) get('session').textContent = title
+    get('local').setAttribute('aria-pressed', String(!temp.checked))
+    if (get('local').disabled !== temp.disabled) get('local').disabled = temp.disabled
+    const list = get('recent')
+    if (list.dataset.contacts !== JSON.stringify(contacts)) {
+      list.dataset.contacts = JSON.stringify(contacts)
+      list.replaceChildren()
+      if (contacts.some(c => c.id)) list.append(element('small', '联系人'))
+      for (const c of contacts.filter(c => c.id)) {
+        const item = element('button', c.name)
+        item.dataset.contact = String(c.id)
+        item.onclick = () => { if (c.id !== contactId) switchTo(c.id, false) }
+        list.append(item)
+      }
+    }
+    for (const item of list.querySelectorAll('button')) {
+      item.disabled = contact.disabled
+      item.setAttribute('aria-current', String(item.dataset.contact === contact.value))
+    }
+    get('fresh').disabled = temp.disabled
+    if (!get('login').hidden) closeMenu()
+  }
+  new MutationObserver(sync).observe(get('login'), {attributes:true,attributeFilter:['hidden']})
+  new MutationObserver(sync).observe(get('identity'), {childList:true,subtree:true,attributes:true,attributeFilter:['disabled'],attributeOldValue:true})
+  get('local').onclick = () => { if(temp.checked) temp.click() }
+  get('fresh').onclick = () => {
+    if (temp.disabled || (input.value && !confirm('放弃草稿并开始新的临时分析？'))) return
+    switchTo(0,true)
+    closeMenu()
+  }
+  for (const id of ['newContact','memories','contactInfo']) get(id).addEventListener('click',closeMenu)
+  contact.addEventListener('change',closeMenu)
+  sync()
+}
+</script>
 </body></html>
