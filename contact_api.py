@@ -177,3 +177,56 @@ async def feedback(request: Request, cid: RecordId, eid: RecordId, data: Feedbac
 async def remove_feedback(request: Request, cid: RecordId, eid: RecordId):
     session = request.app.state.session
     return await session.db(session.store.feedback, cid, eid, None)
+
+
+def contact_insights(store, cid):
+    """Derive only from current sources. Never persist unconfirmed inferences."""
+    from chat_import import THEM_LABELS
+    import re
+
+    rules = [
+        ('偏好与边界', re.compile('过敏|不吃|不喝|喜欢|讨厌|不希望|别再|不想要')),
+        ('个人资料', re.compile('生日|我住在|我在.{1,12}工作|我的家乡|我是.{1,10}人$')),
+        ('约定', re.compile('见面|约好|一起去|碰面|等你|接你')),
+    ]
+    with store._snapshot() as db:
+        db.execute('BEGIN')
+        person = store._contact_row(db, cid)
+        names = THEM_LABELS | {s.strip().casefold() for s in [person['name'], *person['aliases']]}
+        saved = {m['text'] for m in store._memories(db, cid)}
+        months, candidates = {}, {}
+        total = uncertain = 0
+        rows = db.execute("""
+            SELECT source_id,ordinal,speaker,sender,sent_at,content
+            FROM source_messages WHERE contact_id=? ORDER BY id DESC
+        """, (cid,))
+        for row in rows:
+            total += 1
+            side = row['sender']
+            if side == 'unknown' or (side == 'them' and row['speaker'].strip().casefold() not in names):
+                uncertain += 1
+                continue
+            month = row['sent_at'][:7] or '日期未知'
+            counts = months.setdefault(month, {'me': 0, 'them': 0})
+            counts[side] += 1
+            if side != 'them' or len(candidates) >= 60:
+                continue
+            text = row['content'].strip()
+            if not text or len(text) > 460 or text in candidates or text.endswith(('?', '？')):
+                continue
+            memory = '对方曾说「' + text + '」'
+            if memory in saved or text in saved:
+                continue
+            for label, pattern in rules:
+                if pattern.search(text):
+                    candidates[text] = dict(category=label, text=memory, date=row['sent_at'],
+                                            source=row['source_id'], ordinal=row['ordinal'])
+                    break
+        return dict(contact_id=cid, total=total, uncertain=uncertain,
+                    months=dict(sorted(months.items())), candidates=list(candidates.values()))
+
+
+@router.get('/{cid}/insights')
+async def insights(request: Request, cid: RecordId):
+    session = request.app.state.session
+    return await session.db(contact_insights, session.store, cid)
