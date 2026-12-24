@@ -83,9 +83,9 @@ function contextView(){let p=linked[id],log=logs[id]||[]
 
 function jump(p,i=-1){panel.close();go(p,i)}
 function contact(i,noteText=''){let d=config.people[i]||{}
- modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','contactTimeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文'))+sourceOverview(i)+candidateView(i)+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
+ modal(esc(people[i]),(noteText?note(noteText):'')+card(head(esc(d.relation||'未设置关系'),smallBtn('edit','editPerson('+i+')','编辑档案'))+info('目标 · '+esc(d.goal||'待填写'))+'<p>'+esc(d.notes||'')+'</p>'+smallBtn('chart','insight('+i+')','关系洞察')+smallBtn('heart','memories('+i+')','相关记忆')+smallBtn('clock','contactTimeline('+i+')','关系事件')+smallBtn('chat','dialoguePage('+i+')','双方原文')+smallBtn('bot','consultOwner('+i+')','咨询 Bot'))+sourceOverview(i)+candidateView(i)+head('分析会话',action('新建分析','panel.close();start('+i+')','dark','plus'))+card(topics.map((t,j)=>linked[j]===i?btn('chat','jump(0,'+j+')',esc(t),'list'):'').join('')||info('还没有分析记录。')),'space(1)')}
 function editPerson(i=-1,associate=false){let d=config.people[i]||{}
- modal(i<0?'新建联系人':'编辑联系人',form(card(field('name','昵称或备注',people[i]||'','required')+field('relation','当前关系',d.relation,'','朋友、暧昧、同事…')+field('goal','关系目标',d.goal)+field('style','和对方聊天时的表达偏好',d.style,'','例如，简短、少用表情')+field('notes','相识经历与沟通偏好',d.notes,'area')),v=>{if(people.some((n,j)=>j!=i&&n==v.name))return fail('已有同名联系人，请使用其他备注');if(i<0)i=people.length;people[i]=v.name;config.people[i]=v;return ()=>associate?bindPerson(i):contact(i)},'保存联系人'),i<0?'space(1)':'contact('+i+')')}
+ modal(i<0?'新建联系人':'编辑联系人',form(card(field('name','昵称或备注',people[i]||'','required')+field('aliases','微信昵称及别名',d.aliases,'','多个名称用顿号分隔')+field('relation','当前关系',d.relation,'','朋友、暧昧、同事…')+field('goal','关系目标',d.goal)+field('style','和对方聊天时的表达偏好',d.style,'','例如，简短、少用表情')+field('notes','相识经历与沟通偏好',d.notes,'area')),v=>{if(people.some((n,j)=>j!=i&&n==v.name))return fail('已有同名联系人，请使用其他备注');if(i<0)i=people.length;people[i]=v.name;config.people[i]=v;return ()=>associate?bindPerson(i):contact(i)},'保存联系人'),i<0?'space(1)':'contact('+i+')')}
 function newPerson(){editPerson()}
 function listSearch(a){return '<input type=search placeholder="搜索" oninput="for(let b of panel.querySelectorAll(&quot;.list&quot;))b.hidden=!b.textContent.toLowerCase().includes(this.value.toLowerCase())">'+card(a||info('暂无记录'))}
 function space(i){
@@ -129,7 +129,7 @@ function settings(i){
  if(i==4)html+=info('自定义 HER 的角色、沟通风格与分析原则。')+'<h4>系统提示词</h4>'+form(card(field('body','',config.prompt,'area')+info('全局规则适用于所有顾问。留空恢复默认提示词。')),d=>{config.prompt=d.body||'结合已授权的对话，指出可能的误解。不要把推测当作事实。';return ()=>settings(4)},'保存提示词')
  if([5,8].includes(i)){
  let content=[
- ['我的档案','当前联系人档案','关联的历史聊天','已确认的记忆'].map((n,j)=>sw('ctx'+j,n,p['ctx'+j]!==false)).join('')+field('memory','写入方式',p.memory,['建议后由我确认','每次询问','禁止自动写入']),
+ ['我的档案','当前联系人档案','关联的历史聊天','已确认的记忆'].map((n,j)=>sw('ctx'+j,n,p['ctx'+j]!==false)).join('')+sw('autoFile','自动整理已关联的聊天原文',p.autoFile!==false)+field('memory','写入方式',p.memory,['建议后由我确认','每次询问','禁止自动写入']),
  null,null,
  info('数据保存在本机应用目录，未加密。请使用示例资料，不要输入密钥或敏感信息。')+sw('hide','隐藏侧栏联系人与历史',p.hide)+info('隐藏只影响页面展示，无法替代访问控制。')][i-5]
  html+=form(note('模型请求仅通过本机 Magpie 网关发送。')+card(content),v=>Object.assign(p,v))}
@@ -266,7 +266,7 @@ function historySearch(){
    pos+=rows.length
    out.insertAdjacentHTML('beforeend',rows.map(h=>{
     const start=Math.max(0,normText(h.text).indexOf(normText(q.value).split(' ')[0])-24)
-    return card(head(esc(h.label),action('定位',h.day?'sourceDay('+h.j+','+h.day+')':'locateMessage('+[h.p,h.j,h.k].join(',')+')'))+info(esc(h.author))+'<p style="overflow-wrap:anywhere">'+(start?'…':'')+esc(h.text.slice(start,start+130))+(h.text.length>start+130?'…':'')+'</p>')
+    return card(head(esc(h.label),action('定位',Number.isNaN(h.day)?'dialoguePage('+h.j+')':h.day?'sourceDay('+h.j+','+h.day+')':'locateMessage('+[h.p,h.j,h.k].join(',')+')'))+info(esc(h.author))+'<p style="overflow-wrap:anywhere">'+(start?'…':'')+esc(h.text.slice(start,start+130))+(h.text.length>start+130?'…':'')+'</p>')
    }).join(''))
    if(hits.length>pos){
     out.insertAdjacentHTML('beforeend','<button class="chip nextPage">显示更多</button>')
