@@ -5,12 +5,91 @@ labels.push('Bot 管理','Skill 管理')
 const $=q=>document.querySelector(q),key='her.ui.v5', panel=document.body.appendChild(document.createElement('dialog'))
 panel.id='panel'
 let config={agent:0,services:[],bridges:[],skills:[{name:'对话分析',body:'区分已知事实、推测与其他解释。'},{name:'回复建议',body:'根据表达习惯，给出自然、尊重边界的回复。'}],agents:[{role:'私人顾问',skills:[0,1]},{role:'轻松表达',skills:[1]},{role:'沟通策略',skills:[0]}],mem:[],people:{},prefs:{},prompt:'结合已授权的对话，指出可能的误解。不要把推测当作事实。'}
-let drafts={},last='',mode=0
+let drafts={},last='',mode=0,replyIndex=0
 const views=['模型与接口','','Bot 管理','Skill 管理','系统提示词','记忆与上下文','','','隐私与安全','数据与关于'],symbols=['cube','grid','bot','star','edit','heart','chart','pic','person','clock']
 function restore(d){if(!d||d.version!==5)return;config=d.config;people=d.people;profile=d.profile;bots=d.bots;rooms=d.rooms;logs=d.logs;topics=d.topics;stars=d.stars;linked.splice(0,linked.length,...d.linked)}
-try{restore(JSON.parse(localStorage.getItem(key)));for(let a of config.agents)if(+a.src>config.services.length){a.inactiveSource=a.src;a.src='0'}}catch{}
-function snapshot(){const strip=l=>l.map(([who,text,imgs])=>[who,text||(imgs?.length?'[截图未保存]':''),[]]);return JSON.stringify({version:5,config,profile,bots,rooms:rooms.map(r=>({...r,log:strip(r.log)})),people,topics,logs:logs.slice(0,topics.length).map(strip),stars,linked:linked.slice(0,topics.length)})}
-function persist(){try{localStorage.setItem(key,snapshot());localStorage.setItem('her.people.v1',JSON.stringify(people.slice(2)))}catch{alert('浏览器无法保存，请导出备份。')}}
+// v5 remains the complete checkpoint. A new revision invalidates older appends
+// atomically, even if the page closes before their keys are removed.
+const deltaPrefix=key+'.append.'
+let revision='',appendCount=0,needsCheckpoint=true
+function strip(lines){return lines.map(([who,text,imgs])=>[who,text||(imgs?.length?'[截图未保存]':''),[]])}
+function snapshot(rev){return JSON.stringify({version:5,revision:rev,config,profile,bots,rooms:rooms.map(r=>({...r,log:strip(r.log)})),people,topics,logs:logs.slice(0,topics.length).map(strip),stars,linked:linked.slice(0,topics.length)})}
+let writeBlocked=false
+function blockWrites(reason){
+ if(writeBlocked)return
+ writeBlocked=true
+ alert(reason+' 本页已停止保存，请先导出需要的内容，再刷新页面。')
+}
+window.addEventListener('storage',e=>{
+ if(e.key===null||e.key===key||e.key==='her.people.v1'||e.key.startsWith(deltaPrefix))
+  blockWrites('其他页面修改了本地数据。')
+})
+try{
+ const raw=localStorage.getItem(key)
+ const entries=[]
+ for(let i=0;i<localStorage.length;i++){
+  const name=localStorage.key(i)
+  if(name?.startsWith(deltaPrefix))entries.push(name)
+ }
+ if(raw===null&&entries.length)throw Error('缺少备份')
+ if(raw!==null){
+  // Validate and replay into a detached snapshot before replacing live state.
+  const saved=JSON.parse(raw)
+  if(saved?.version!==5||!saved.config?.prefs||!Array.isArray(saved.config.agents)||
+     !Array.isArray(saved.config.services)||typeof saved.profile!=='string'||
+     ![saved.logs,saved.rooms,saved.people,saved.bots,saved.linked,saved.topics,saved.stars].every(Array.isArray)||
+     saved.logs.length!==saved.topics.length||!saved.logs.every(Array.isArray)||
+     !saved.rooms.every(r=>Array.isArray(r?.log)&&Array.isArray(r.m)))throw Error('无效的备份')
+  revision=saved.revision||'v5'
+  for(;;appendCount++){
+   const entry=localStorage.getItem(deltaPrefix+appendCount)
+   if(entry===null)break
+   const d=JSON.parse(entry)
+   if(!d.revision)throw Error('缺少消息版本')
+   if(d.revision!==revision)break
+   const log=d.page===1?saved.rooms[d.id].log:saved.logs[d.id]
+   if(log.length!==d.offset||![0,1].includes(d.page))throw Error('消息序号不连续')
+   log.push(...strip(d.lines))
+  }
+  for(const name of entries){
+   if(Number(name.slice(deltaPrefix.length))>=appendCount&&JSON.parse(localStorage.getItem(name)).revision===revision)
+    throw Error('缺少消息记录')
+  }
+  for(let a of saved.config.agents)if(+a.src>saved.config.services.length){a.inactiveSource=a.src;a.src='0'}
+  restore(saved)
+  needsCheckpoint=false
+ }
+}catch{blockWrites('浏览器无法完整读取本地数据。')}
+function removeAppends(){
+ // Include any stale keys left by a previous interrupted checkpoint.
+ for(let i=localStorage.length-1;i>=0;i--){
+  const name=localStorage.key(i)
+  if(name?.startsWith(deltaPrefix))localStorage.removeItem(name)
+ }
+ appendCount=0
+}
+function persist(compact=false){
+ if(writeBlocked)return
+ if(!compact)needsCheckpoint=true
+ try{
+  const next=Date.now()+'-'+Math.random()
+  localStorage.setItem(key,snapshot(next))
+  revision=next
+  needsCheckpoint=false
+  removeAppends()
+  localStorage.setItem('her.people.v1',JSON.stringify(people.slice(2)))
+ }catch{if(!compact)alert('浏览器无法保存，请导出备份。')}
+}
+function persistMessages(offset,lines){
+ if(writeBlocked)return
+ if(needsCheckpoint)return persist()
+ try{
+  localStorage.setItem(deltaPrefix+appendCount,JSON.stringify({revision,page,id,offset,lines:strip(lines)}))
+  appendCount++
+  // Bound replay time. If quota prevents compaction, the append is already safe.
+  if(appendCount%128===0)persist(true)
+ }catch{needsCheckpoint=true;alert('浏览器无法保存，请导出备份。')}
+}
 const action=(l,f,c='chip',k='')=>btn(k,f,l,c),card=s=>'<div class=card>'+s+'</div>',info=s=>'<div class=info>'+s+'</div>',note=s=>'<div class=note>'+s+'</div>',head=(s,b='')=>'<div class=row><b>'+s+'</b><div class=end>'+b+'</div></div>',empty=t=>card(info(t)),field=(k,l,v='',type='',ph='')=>`<label>${l}${type=='area'?`<textarea name="${k}" placeholder="${ph}">${esc(v)}</textarea>`:Array.isArray(type)?`<select name="${k}">${type.map((t,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(v)}" placeholder="${ph}" maxlength="100" ${type}>`}</label>`,
 sw=(k,l,v)=>`<label class=switch>${l}<input type=checkbox name="${k}" ${v?'checked':''}></label>`,
 seg=(a,i,f)=>'<div class=seg>'+a.map((t,j)=>action(t,f+'('+j+')',i==j?'on':'')).join('')+'</div>'
@@ -35,27 +114,51 @@ function fail(t){$('#panel .err').textContent=t;return false}
 function refresh(){let text=$('#msg')?.value;render();if(text&&$('#msg'))msg.value=text;if(photos.length&&$('#attached'))add([])}
 function render(){
  document.body.classList.toggle('large',!!config.prefs.large);document.body.classList.toggle('plain',!!config.prefs.plain)
+ replyIndex=0
  baseRender()
  if(config.prefs.hide){let el=$('aside .persons');while(el&&el.tagName!='FOOTER'){let next=el.nextElementSibling;el.remove();el=next}}
- if(page==0&&id>=0)feed.querySelectorAll('.reply-actions').forEach(el=>{if(stars.includes(reply))markDone(el.lastElementChild,'已收藏')})
  if(page===0){let badge=$('header .badge')
  if(id<0||linked[id]==null||linked[id]<0)badge.outerHTML=action(esc(bots[config.agent])+' · 演示','chooseAgent()','badge','bot')
  if(id===topics.length){$('header .badge').outerHTML=action('临时 · 关联并保存','assign()','badge','person')}
  if(id<0)msg.placeholder='临时分析 · 关联联系人后保存'
- if(id>=0&&id<topics.length)feed.querySelectorAll('.reply-actions').forEach((el,k)=>el.insertAdjacentHTML('beforeend',smallBtn('edit','feedback('+k+')','实际反馈')))
  if(id>=0)feed.querySelector('center').innerHTML=smallBtn('cube','contextView()','上下文详情')+'<small>预设回复 · 未调用模型</small>'
  }
  if(page===2)feed.querySelector('h2').insertAdjacentHTML('beforeend',' <span class=tag>本地演示</span>')
  if(page==1&&id<0)$('#search').placeholder='搜索 Bot 或群聊'
  if(page==1&&id>=0&&room().m.length>1) $('.mention').title='指定成员回复'
 }
-function send(){if(page===0&&id<0&&(msg.value.trim()||photos.length)){id=logs.length;logs.push([])}baseSend();persist()}
+function replyButtons(){
+ const saved=stars.includes(reply)
+ return btn('heart','saveStar(this)',saved?'已收藏':'收藏',saved?'chip active':'chip')+
+  (id<topics.length?smallBtn('edit','feedback('+(replyIndex++)+')','实际反馈'):'')
+}
+function send(){
+ const text=msg.value.trim()
+ if(!text&&!photos.length)return
+ const landing=page===0&&id<0
+ if(landing){id=topics.length;logs.push([])}
+ const log=page===1?room().log:logs[id],offset=log.length
+ baseSend(text)
+ const added=log.slice(offset)
+ if(landing)render()
+ else{
+  msg.value='';attached.innerHTML=''
+  if(!offset)feed.querySelector('.hero')?.remove()
+  feed.insertAdjacentHTML('beforeend',messageHTML(added,page===1&&room()))
+  feed.scrollTop=feed.scrollHeight
+ }
+ if(page===1||id<topics.length)persistMessages(offset,added)
+}
 function make(g){baseMake(g);persist()}
 function chooseAgent(){modal('选择首页顾问',bots.map((n,i)=>action(av(i)+esc(n)+(i==config.agent?' · 当前':''),'setAgent('+i+')','list')).join('')+card(info('当前仅演示交互，切换角色不会发出网络请求。')+smallBtn('gear','settings(2)','管理 Agent')))}
 function setAgent(i){config.agent=i;persist();panel.close();refresh()}
-function options(){modal('分析',newBtn()+card(smallBtn('person','space(1)','选择联系人')+smallBtn('bot','chooseAgent()','切换顾问')+(id>=0?smallBtn('cube','contextView()','上下文详情')+smallBtn('person','assign()','关联联系人'):'')+smallBtn('gear','settings()','设置'))+'<h4>最近分析</h4>'+historyRows())}
-function assign(){modal('关联并保存本次分析',people.map((n,i)=>btn('person','bindPerson('+i+')',esc(n),'list')).join(''),'options()')}
-function bindPerson(i){if(id===topics.length)topics.push(people[i]+' · 已保存分析');linked[id]=i;persist();panel.close();refresh()}
+function options(){modal('分析',newBtn()+card(smallBtn('person','space(1)','选择联系人')+smallBtn('bot','chooseAgent()','切换顾问')+(id>=0?smallBtn('cube','contextView()','上下文详情')+(canBind()?smallBtn('person','assign()','关联联系人'):''):'')+smallBtn('gear','settings()','设置'))+'<h4>最近分析</h4>'+historyRows())}
+function canBind(){return page===0&&id>=0&&id<=topics.length&&!!logs[id]&&(linked[id]==null||linked[id]<0)}
+function assign(){if(!canBind())return;modal('关联并保存本次分析',people.map((n,i)=>btn('person','bindPerson('+i+')',esc(n),'list')).join(''),'options()')}
+function bindPerson(i){
+ if(!canBind()||!Number.isInteger(i)||!people[i])return
+ if(id===topics.length)topics.push(people[i]+' · 已保存分析')
+ linked[id]=i;persist();panel.close();refresh()}
 function contextView(){let p=linked[id],log=logs[id]||[]
  modal('上下文详情',note('预览本次可用的资料范围。没有向模型发送数据。')+card(head('当前顾问',esc(bots[config.agent]))+info('关联联系人 · '+esc(people[p]||'未关联'))+'<h4>会话消息</h4><div class=number>'+log.length+' 条</div>'+info('本地文本共 '+log.reduce((a,b)=>a+b[1].length,0)+' 字，未计算模型 Token'))+card(['我的档案','联系人档案','历史对话','已确认记忆'].map((n,i)=>head(n,config.prefs['ctx'+i]===false?'已关闭':i&&p==null||i&&p<0?'未关联':'允许引用')).join(''))+smallBtn('gear','settings(5)','上下文设置'))}
 
@@ -160,7 +263,12 @@ function service(j=-1){
  addIDs();if(!chips.length)return fail('请至少添加一个模型 ID')
  let u=new URL(v.url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash)return fail('请使用不含凭据、查询或片段的 HTTP(S) 地址')
  let i=j<0?config.services.length:j
- if(j>=0)for(let a of config.agents)if(+a.src===i+1){let n=chips.indexOf(modelList(d)[a.model||0]);if(n<0)return fail('该模型仍由 Agent 使用，请先更改 Agent 绑定。');a.model=String(n)}
+ if(j>=0){
+  const previous=modelList(d),bound=config.agents.filter(a=>+a.src===i+1)
+  const indices=bound.map(a=>chips.indexOf(previous[a.model||0]))
+  if(indices.includes(-1))return fail('该模型仍由 Agent 使用，请先更改 Agent 绑定。')
+  bound.forEach((a,k)=>a.model=String(indices[k]))
+ }
  config.services[i]={...d,...v,models:chips.join(',')}
  if(!v.only||config.selected?.[0]===i)config.selected=[i,preferred]
  return ()=>settings(0)
@@ -177,10 +285,12 @@ function paintIDs(){
  $('#quick').innerHTML=quick.map(m=>`<button type=button onclick="document.getElementById('mid').value=this.textContent;addIDs()" ${chips.includes(m)?'disabled':''}>${m}</button>`).join('')||info('请按服务商提供的 ID 手动添加。')
 }
 function clearChats(){if(!confirm('清空本机的分析和 Bot 会话记录？模型配置、联系人、记忆、收藏和档案会保留。此操作无法撤销。'))return
- rooms.forEach(r=>r.log=[]);topics=[];config.feedback={};linked.length=0;logs=[];persist();jump(0);settings(9)}
+ discardTransient()
+ logs.forEach(releaseImages)
+ rooms.forEach(r=>{releaseImages(r.log);r.log=[]});topics=[];config.feedback={};linked.length=0;logs=[];persist();jump(0);settings(9)}
 
 
-render();function attachMenu(){modal('添加',btn('pic','panel.close();files.click()','上传截图','list')+(page===0?btn('person',id>=0?'assign()':'space(1)',id>=0?'关联并保存本次分析':'选择联系人','list')+btn('clock','eventForm()','添加关系事件','list')+btn('plus','editPerson()','新建联系人','list'):'')+btn('edit','panel.close();msg.focus()','输入或粘贴文字','list'))}
+render();function attachMenu(){modal('添加',btn('pic','panel.close();files.click()','上传截图','list')+(page===0?btn('person',canBind()?'assign()':'space(1)',canBind()?'关联并保存本次分析':'选择联系人','list')+btn('clock','eventForm()','添加关系事件','list')+btn('plus','editPerson()','新建联系人','list'):'')+btn('edit','panel.close();msg.focus()','输入或粘贴文字','list'))}
 function timeline(i){
  const events=(config.events||[]).map((e,k)=>({...e,k})).filter(e=>e.person==i).sort((a,b)=>b.date.localeCompare(a.date))
  modal(esc(people[i])+' · 关系事件',action('添加事件','eventForm('+i+')','dark','plus')+(events.map(e=>card(head(esc(e.name),smallBtn('edit','eventForm('+i+','+e.k+')','编辑'))+info(esc(e.date))+'<p>'+esc(e.body)+'</p>'+info(esc(e.reflection)))).join('')||empty('可以记录一次见面、约定或争执。')),'contact('+i+')')

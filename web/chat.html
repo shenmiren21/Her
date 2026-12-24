@@ -1,17 +1,133 @@
-<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>HER · 文字对话</title>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>HER · 文字对话</title>
+<link rel=icon href=her.svg>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:780px;height:100dvh;display:flex;flex-direction:column;padding:18px;color:#23232c;font:16px/1.7 system-ui;background:radial-gradient(ellipse at top,#f0efff,white 60%)}
-header,form,aside{display:flex;align-items:center;gap:12px}header{flex-wrap:wrap}a{margin-left:auto;color:#6956bc;text-decoration:none}main{flex:1;overflow:auto}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0;background:#f3f3f7;width:fit-content;max-width:90%;padding:12px 18px;border-radius:20px}.q{margin-left:auto;background:#306be6;color:white}form{padding:10px;border-radius:24px;box-shadow:0 4px 24px #16204012;border:1px solid #eaeaf0;background:white}textarea{flex:1;min-width:0;font:inherit;border:none;resize:none}button{border:none;border-radius:24px;background:#23232b;color:white;font:inherit;padding:8px 16px}button:disabled{opacity:.4}small{color:#656579;padding:12px 0}output{color:#a13033}
-</style><header><img width=44 src=her.svg><b>HER · 文字对话</b><a href="/">返回演示版</a></header>
-<aside><label><input type=checkbox checked id=temp> 临时提问</label></aside>
-<small id=hint></small><main></main><output role=status></output>
-<form><textarea required maxlength=12000 placeholder="输入想咨询的内容" aria-label="消息"></textarea><button>发送</button></form>
-<script>
-const $=s=>document.querySelector(s),box=$('main'),input=$('textarea'),temp=$('#temp'),statusEl=$('output')
-function add(text,cls=''){const p=document.createElement('p');p.textContent=text;p.className=cls;box.append(p);box.scrollTop=box.scrollHeight}
-async function request(url,options){let r=await fetch(url,{cache:'no-store',...options}),v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:'请求失败');return v}
-async function run(fn){$('button').disabled=temp.disabled=input.disabled=true;statusEl.textContent='请求中…';try{await fn();statusEl.textContent=''}catch(e){statusEl.textContent=e.message}finally{$('button').disabled=temp.disabled=input.disabled=false}}
-temp.onchange=()=>run(async()=>{box.replaceChildren();$('#hint').textContent=temp.checked?'每次只发送当前问题给模型服务，不读取历史，不写入本地数据库。':'单一私人会话。保存到 SQLite，最近 6 轮随问题发送给模型服务。请勿混用不同联系人资料。';if(!temp.checked)for(let r of await request('/api/history')){add(r.question,'q');add(r.answer)}})
-temp.onchange()
-$('form').onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;run(async()=>{let r=await request('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,temporary:temp.checked})});add(text,'q');add(r.answer);input.value=''})}
-</script></html>
+*{box-sizing:border-box}
+[hidden],p:empty,output:empty{display:none!important}
+:root{--ink:#282641;--accent:#6051ca;--sub:#6b6881;--line:#e4e1f1;--pale:#efedfd}
+body{margin:0;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 50% 25%,#edeaff80,transparent 60%),#fafafd;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:auto;accent-color:var(--accent)}
+header,.row,nav,form,.tools{display:flex;align-items:center;gap:10px}
+header{padding:14px max(4%,calc(50% - 570px));border-bottom:1px solid var(--line);background:#ffffffb8}
+header b{font:700 22px/1 system-ui;letter-spacing:.1em}
+a,small,output,summary,.meta{font-size:13px;color:var(--sub)}
+a{margin-left:auto;text-decoration:none}a:hover{text-decoration:underline}
+#shell{display:flex;flex-direction:column;width:min(860px,100%);margin:auto;padding:18px 22px max(14px,env(safe-area-inset-bottom));flex:1;min-height:360px}
+.row,nav,.tools,form{flex-wrap:wrap}
+.row{gap:8px}#identity{padding-bottom:10px;border-bottom:1px solid var(--line)}
+#tempLabel{display:flex;align-items:center;gap:6px;font-weight:600;margin-right:6px;cursor:pointer}
+input,select,button,textarea{font:inherit;color:inherit;min-width:0}
+input,select{border:1px solid var(--line);background:white;border-radius:12px;padding:8px 10px;max-width:100%}
+input[type=checkbox]{margin:0;width:17px;height:17px;vertical-align:middle}
+input:not([type=checkbox]){flex:1 1 140px}
+button{border:none;border-radius:12px;font-size:14px;font-weight:550;padding:9px 16px;background:var(--accent);color:white}
+button:enabled,select:enabled,summary{cursor:pointer}button:hover:enabled{filter:brightness(.95)}
+:focus-visible{outline:3px solid #9484fa;outline-offset:2px}
+button:disabled{opacity:.45}.secondary,.minor{color:#5649aa;background:var(--pale)}.minor{padding:5px 9px;background:transparent;font-size:13px}.minor:hover{background:var(--pale)}
+#people{flex:1;min-width:0}#contact{flex:1;max-width:260px}#hint{margin-left:auto;max-width:100%;position:relative}#hint div{position:absolute;right:0;z-index:2;top:100%;width:min(320px,86vw);box-shadow:0 10px 24px #20194b16}
+.panel,#hint div{font-size:14px;background:white;padding:14px;border:1px solid var(--line);border-radius:16px;margin-top:8px;overflow-wrap:anywhere}
+.panel{max-height:38dvh;overflow:auto;flex-shrink:0}#login{border-color:#b6a9fa}#login small{flex-basis:100%}
+#memoryList,#sourceList{margin:10px 0}#memoryList div,#sourceList div{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 0;flex-wrap:wrap}#memoryList button,#sourceList button{flex-shrink:0}#sourceList span{overflow-wrap:anywhere}#sourceView{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f8f7fc;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0 0;font:13px/1.6 ui-monospace,Consolas,monospace}#contactPanel hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.panel textarea{border:1px solid var(--line);border-radius:10px;padding:8px;flex:1 0 100%;font-size:16px}.panel label{overflow-wrap:anywhere}
+#stage{flex:1;min-height:85px;position:relative}main,#welcome{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;padding:6px 4px 18px;scrollbar-width:thin}main{overflow-anchor:none}
+#welcome{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;color:var(--sub)}
+#welcome img{width:clamp(76px,15dvh,140px);filter:drop-shadow(0 12px 18px #6756be1e)}
+h1{margin:0;font-size:clamp(22px,3vw,30px);font-weight:650;letter-spacing:.02em;color:var(--ink)}
+#ideas{justify-content:center;margin-top:16px}#ideas button{color:#534a88;background:#ffffffce;border:1px solid var(--line);border-radius:20px}
+p{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0 4px;background:white;border:1px solid var(--line);width:fit-content;max-width:91%;padding:13px 18px;border-radius:5px 19px 19px;line-height:1.8;font-size:16px}
+.q{margin-left:auto;background:#6051ca;border-color:transparent;color:white;border-radius:19px 5px 19px 19px}
+.meta{padding:4px 8px;overflow-wrap:anywhere;white-space:pre-wrap}
+output{overflow-wrap:anywhere;max-height:20dvh;overflow:auto;padding:8px;color:#87383b}nav{gap:6px}nav button{margin-bottom:8px}
+#compose{background:white;border:1px solid #ddd9f0;border-radius:24px;box-shadow:0 8px 38px #3727670f;padding:16px;gap:6px}
+#compose:focus-within{border-color:#ada3eb}textarea{font:inherit;resize:none;min-width:0;width:100%;background:transparent}
+#message{border:none;outline:none;flex-basis:100%;font-size:16px;padding:0 4px;height:clamp(58px,9dvh,108px)}
+.tools{width:100%;gap:6px}#mode{color:#51478a;background:#f5f3ff;border-color:transparent;font-size:14px}#send,#stop{margin-left:auto;min-width:92px;border-radius:22px}#stop{background:#38364a}
+#privacy{text-align:center;margin-top:9px}
+#compactLabel{display:flex;align-items:center;gap:5px;font-size:14px;color:#51478a;cursor:pointer}#compactHint{flex-basis:100%;line-height:1.5}
+@media(max-width:365px){#compactLabel{order:4;flex-basis:100%}}
+@media(max-width:620px){header{padding:9px 14px}header img{width:32px}header b{font-size:18px}#shell{padding:10px 12px max(8px,env(safe-area-inset-bottom))}#people{order:3;flex:1 0 100%}#identity{gap:6px}#contact{max-width:none}button{padding:9px 12px}#compose{padding:12px}#ideas{margin-top:8px}#ideas button{padding:8px 10px}#shortcut{display:none}p{padding:10px 13px}#privacy{font-size:12px}.panel{padding:10px}}
+@media(max-height:620px){#welcome img,#ideas,#privacy,header small{display:none}header{padding-block:4px}#shell{min-height:auto}#stage{min-height:74px}#compose{padding:8px}#message{height:42px}.panel{max-height:46dvh}}
+</style>
+<body>
+<header><img width=40 src=her.svg alt=""><b>HER</b><small>文字对话</small><a href="/demo.html">查看原型 ↗</a></header>
+<div id=shell>
+  <div id=identity class=row>
+    <label id=tempLabel><input type=checkbox checked id=temp autocomplete=off> 临时提问</label>
+    <div class=row id=people hidden>
+      <select id=contact aria-label="当前联系人"></select>
+      <button class=secondary id=newContact>＋ 联系人</button>
+      <button class=secondary id=memories hidden>记忆</button>
+      <button class=secondary id=contactInfo hidden>资料</button>
+    </div>
+    <details id=hint><summary>隐私说明</summary><div id=policy></div></details>
+  </div>
+  <form class=panel id=createContact hidden autocomplete=off>
+    <input id=contactName maxlength=40 required placeholder="联系人昵称" aria-label="联系人昵称">
+    <button id=createButton>创建并切换</button><button class=secondary type=button id=closeCreate>取消</button>
+  </form>
+  <section class=panel id=memoryPanel hidden>
+    <div class=row><b id=memoryTitle></b><button id=closeMemory class=minor>收起</button></div>
+    <div id=memoryList></div>
+    <form id=remember autocomplete=off>
+      <textarea id=memoryText rows=2 required maxlength=500 placeholder="写下需要记住的事，最多 500 字" aria-label="新增记忆"></textarea>
+      <label><input type=checkbox id=confirmed required> 确认保存，允许随此人的对话发送给模型</label>
+      <button id=saveMemory>保存记忆</button>
+    </form>
+  </section>
+  <section class=panel id=contactPanel hidden>
+    <div class=row><b id=contactTitle></b><button type=button id=closeContact class=minor>收起</button></div>
+    <form id=profileForm autocomplete=off>
+      <div class=row>
+        <input id=profileName maxlength=40 required placeholder="联系人昵称" aria-label="联系人昵称">
+        <input id=profileAliases maxlength=1000 placeholder="别名，用逗号或顿号分隔（可选）" aria-label="联系人别名">
+      </div>
+      <input id=profileRelation maxlength=80 placeholder="关系，例如朋友、同事（可选）" aria-label="联系人关系">
+      <textarea id=profileNotes rows=2 maxlength=2000 placeholder="联系人背景资料（可选，仅作为已知信息发送给模型）" aria-label="联系人背景资料"></textarea>
+      <button id=saveProfile>保存资料</button>
+    </form>
+    <hr>
+    <b>自动归档的聊天记录</b>
+    <small>持久对话中直接粘贴聊天记录即可，HER 会在后台自动识别并归档到当前联系人；临时提问只分析、不保存。删除原文后，依赖它的旧回答不再进入后续模型上下文。</small>
+    <div id=sourceList></div>
+    <pre id=sourceView hidden></pre>
+  </section>
+  <div id=stage>
+    <main aria-label="对话记录"></main>
+    <div id=welcome hidden>
+      <img src=her.svg alt=""><h1 id=greeting></h1><span id=intro></span>
+      <div class=row id=ideas>
+        <button id=reply>帮我想想怎么回</button><button id=rewrite>调整语气</button><button id=analyze>梳理对方的意思</button>
+      </div>
+    </div>
+  </div>
+  <form class=panel id=feedbackPanel hidden autocomplete=off>
+    <b id=feedbackTitle></b>
+    <textarea id=feedbackText rows=2 required maxlength=1000 placeholder="这条回答哪里有帮助，哪里需要调整？最多 1,000 字" aria-label="反馈内容"></textarea>
+    <button id=saveFeedback>保存反馈</button><button id=deleteFeedback type=button class=secondary>删除反馈</button>
+    <button id=closeFeedback type=button class=minor>取消</button>
+  </form>
+  <output role=status></output>
+  <nav aria-label="请求操作">
+    <button id=reload class=secondary hidden>重新加载历史</button>
+    <button id=retry hidden>重试</button><button id=discard class=secondary hidden>修改原问题</button>
+  </nav>
+  <form id=login class=panel hidden autocomplete=off>
+    <label for=password>her · 本机密码</label><input id=password type=password required autocomplete=off aria-describedby=loginHint>
+    <button>登录并重试</button><small id=loginHint>手动登录仅在当前页面有效，刷新后清除。</small>
+  </form>
+  <form id=compose autocomplete=off>
+    <textarea id=message required maxlength=500000 placeholder="输入想咨询的内容，或直接粘贴聊天记录…" aria-label="消息"></textarea>
+    <div class=tools>
+      <select id=mode aria-label="模型模式"><option value=auto>自动选择</option><option value=default>默认模型</option><option value=fast>快速模式</option><option value=quality>质量优先</option></select>
+      <label id=compactLabel hidden><input id=compact type=checkbox autocomplete=off aria-describedby=compactHint> 精简上下文</label>
+      <small id=shortcut>Ctrl / ⌘ + Enter 发送</small>
+      <button id=send disabled>发送 ↑</button><button id=stop type=button hidden>停止生成</button>
+    </div>
+    <small id=compactHint hidden>仅使用最近最多 3 轮完整问答，按关键词优先选择最多 4 条已确认记忆。可能遗漏细节，历史原文不变。</small>
+  </form>
+  <small id=privacy></small>
+</div>
+<script src="chat.js"></script>
+</body></html>
