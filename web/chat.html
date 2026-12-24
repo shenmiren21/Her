@@ -107,7 +107,7 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
 .skyLog p{margin:6px 0 14px}
 .skyLog .q{border-radius:22px}
 #skyContent .row button:last-child{margin-left:auto;background:#11a6f5}
-</style>
+.skyRow,.skyTile{overflow-wrap:anywhere}#summary{color:#6752b2}#skyContent .skyRow button{margin-top:10px}</style>
 <body>
 <button id=shade aria-label="收起侧栏"></button>
 <aside id=sidebar>
@@ -143,6 +143,7 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
   </form>
   <section class=panel id=memoryPanel hidden>
     <div class=row><b id=memoryTitle></b><button id=closeMemory class=minor>收起</button></div>
+    <button class=minor id=reviewMemory hidden></button>
     <div id=memoryList></div>
     <form id=remember autocomplete=off>
       <textarea id=memoryText rows=2 required maxlength=500 placeholder="写下需要记住的事，最多 500 字" aria-label="新增记忆"></textarea>
@@ -167,6 +168,7 @@ main .q{padding:11px 17px;max-width:85%;border-radius:24px}
     <div id=sourceList></div>
     <pre id=sourceView hidden></pre>
   </section>
+  <button class=minor id=summary hidden></button>
   <div id=stage>
     <main aria-label="对话记录"></main>
     <div id=welcome hidden>
@@ -292,6 +294,92 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
     content.append(element('small',note),grid)
     return grid
   }
+  const summary = get('summary')
+  let generation = 0, snapshot
+  async function refreshInsights() {
+    const token = ++generation
+    const cid = contactId
+    get('reviewMemory').hidden = true
+    summary.hidden = true
+    snapshot = null
+    if (!cid || temporary || busy || pending || !historyReady) return
+    try {
+      const data = await (await request('/api/contacts/'+cid+'/insights')).json()
+      if (token !== generation || data.contact_id !== contactId) return
+      snapshot = data
+      if (!data.total) return
+      summary.textContent = '已整理 '+data.total+' 条 · '+data.candidates.length+' 条待确认 · 查看关系洞察 ›'
+      summary.hidden = false
+      if (data.candidates.length) {
+        get('reviewMemory').textContent = '查看 '+data.candidates.length+' 条待确认记忆 ›'
+        get('reviewMemory').hidden = false
+      }
+    } catch {
+      if (token !== generation) return
+      summary.textContent = '整理暂不可用 · 点击重试'
+      summary.hidden = false
+    }
+  }
+  get('reviewMemory').onclick = () => insightsPage()
+  let lastScope
+  new MutationObserver(()=>{
+    const scope = [contactId,temporary,busy,!!pending,historyReady].join('/')
+    if (scope !== lastScope) {
+      lastScope = scope
+      refreshInsights()
+    }
+  }).observe(temp,{attributes:true,attributeFilter:['disabled']})
+  summary.onclick = () => snapshot ? insightsPage() : refreshInsights()
+  async function insightsPage() {
+    const cid = contactId
+    show(contactName()+' · 关系洞察')
+    content.append(element('small','正在读取本地归档…'))
+    await refreshInsights()
+    if (!panel.open || cid !== contactId) return
+    content.replaceChildren()
+    if (!snapshot) return content.append(button('重新读取',insightsPage))
+    const {total, uncertain, months, candidates} = snapshot
+    if (!total) return content.append(element('span','还没有归档。回到该联系人的对话，直接粘贴双方聊天记录即可。'))
+    content.append(element('b','共 '+total+' 条归档消息'))
+    if (uncertain) content.append(element('small',uncertain+' 条身份不明，已排除。可在联系人档案补充别名。'))
+    const known = Object.keys(months).filter(k=>k!=='日期未知')
+    if (known.length>1) {
+      const a=known.at(-2), b=known.at(-1)
+      content.append(element('span',a+' → '+b+'　对方发言 '+months[a].them+' → '+months[b].them+' 条'))
+    }
+    content.append(element('small','仅统计已导入记录，数量变化不能直接说明亲密程度。'))
+    for (const [month,m] of Object.entries(months).reverse()) {
+      const row = element('div',month+'　我 '+m.me+' 条　对方 '+m.them+' 条','skyRow')
+      const bar = element('div','')
+      const pct = m.me*100/(m.me+m.them)
+      bar.style.cssText = 'height:6px;margin-top:10px;border-radius:6px;background:linear-gradient(90deg,#60bcfc '+pct+'%,#b5a5f6 '+pct+'%)'
+      row.append(bar)
+      content.append(row)
+    }
+    content.append(element('b','记忆候选 · '+candidates.length),element('small','本地规则提取，最多展示 60 条。确认后独立保留，删除原文不会删除已确认记忆。'))
+    for (const item of candidates) {
+      const row = element('div','','skyRow')
+      const save = button('加入长期记忆',async()=>{
+        save.disabled = true
+        try {
+          const saved = await request(memoryUrl(),{text:item.text,confirmed:true})
+          if (cid === contactId && !get('memoryPanel').hidden && !memories.some(m=>m.id===saved.id)) {
+            memories.push(saved)
+            renderMemories()
+            controls()
+          }
+          if (panel.open && content.contains(row)) await insightsPage()
+        } catch(e) {
+          save.disabled = false
+          save.textContent = e.message+' · 重试'
+        }
+      })
+      row.append(element('small',item.category+' · '+(item.date || '日期未知')+' · 记录 #'+item.source+' 第 '+item.ordinal+' 条'),
+                 element('div',item.text),save)
+      content.append(row)
+    }
+    content.append(button('查看已确认记忆',()=>{panel.close();get('memories').click()}))
+  }
   function space() {
     show('我的空间')
     const grid = gridFor(temp.checked ? '临时提问 · 选择联系人后可查看本地资料' : '本地存储 · '+contactName())
@@ -300,6 +388,8 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
     tile(grid,'长期记忆','heart','#ef6795',()=>choose('memories'))
     tile(grid,'分析记录','clock','#5683ed',()=>choose('history'))
     tile(grid,'联系人档案','edit','#a768db',()=>choose('contactInfo'))
+    tile(grid,'关系洞察','chart','#ec9952',()=>choose('insights'))
+    tile(grid,'Bot 管理','edit','#8075ef',editBots)
     tile(grid,'Bot 顾问','bot','#229ee9',botsPage)
   }
   async function choose(target) {
@@ -316,6 +406,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
       panel.close()
       if (id !== contactId) await switchTo(id,false)
       if (!historyReady || id !== contactId || busy || pending) return
+      if (target === 'insights') return insightsPage()
       if (target === 'history') {
         closePanels()
         pinBottom()
@@ -333,11 +424,56 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
     ['童锦程','关注轻松自然的表达，给出两种简短回复。'],
     ['狗头军师','从沟通策略、边界与其他可能性独立分析。']
   ]
+  const storageKey = 'her.sky.advisors.v1'
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey))
+    if (Array.isArray(saved) && saved.length === advisors.length &&
+        saved.every(x=>Array.isArray(x) && x.length===2 && x.every(v=>typeof v==='string' && v.trim()) && x[0].length<=24 && x[1].length<=1500))
+      advisors.splice(0,advisors.length,...saved)
+  } catch {}
+  function editBots() {
+    show('Bot 配置')
+    content.append(element('small','名称与角色说明仅保存在当前浏览器。修改角色将清空相关临时聊天。'))
+    const fields = advisors.map(([name,prompt])=>{
+      const title = element('input','')
+      title.value=name
+      title.maxLength=24
+      title.setAttribute('aria-label','顾问名称')
+      const role = element('textarea','')
+      role.value=prompt
+      role.maxLength=1500
+      role.setAttribute('aria-label','角色说明')
+      content.append(title,role)
+      return [title,role]
+    })
+    const error = element('small','')
+    content.append(error,button('保存配置',()=>{
+      const next = fields.map(pair=>pair.map(field=>field.value.trim()))
+      if (next.flat().includes('') || new Set(next.map(x=>x[0])).size!==next.length) {
+        error.textContent='请填写完整，顾问名称不能重复。'
+        return
+      }
+      try { localStorage.setItem(storageKey,JSON.stringify(next)) }
+      catch { error.textContent='浏览器禁止本地存储，未保存。';return }
+      next.forEach((pair,i)=>{
+        if (JSON.stringify(pair)!==JSON.stringify(advisors[i])) {
+          rooms.delete(String(i))
+          rooms.delete('0,1,2')
+          advisors[i]=pair
+        }
+      })
+      botsPage()
+    },''))
+  }
   const rooms = new Map()
   let run
-  panel.onclose = () => run?.abort()
+  panel.onclose = () => {
+    run?.abort()
+    if (contactId && !busy) refreshInsights()
+  }
   function botsPage() {
     show('Bot')
+    content.append(button('配置顾问',editBots))
     const grid = gridFor('临时对话 · 仅在本页保留，顾问各自独立回答')
     tile(grid,'恋爱军师团','chat','#219ffa',()=>room([0,1,2]))
     advisors.forEach(([name],i)=>tile(grid,name,'bot',['#8075ef','#ec9343','#eb6992'][i],()=>room([i])))
@@ -388,7 +524,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
         await Promise.all(ids.map(async(i,n)=>{
           const answer = nodes[n]
           const history = prev.filter(t=>t.answers[i]).map(t=>[t.question.slice(-1800),t.answers[i].slice(-1800)])
-          const text = advisors[i][1]+'\n此前问答（仅作背景）'+JSON.stringify(history)+'\n本次问题：'+question
+          const text = '顾问名称：'+advisors[i][0]+'。'+advisors[i][1]+'\n此前问答（仅作背景）'+JSON.stringify(history)+'\n本次问题：'+question
           try {
             const data = {text,temporary:true,contact_id:0,mode:mode.value,request_id:crypto.randomUUID()}
             const result = await stream({data,answer},task.signal)
