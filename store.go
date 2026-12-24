@@ -39,6 +39,10 @@ func openStorage(root string) (*storage, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = migrateArchive(db, root); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return &storage{db: db, dir: dir}, nil
 }
 
@@ -207,6 +211,9 @@ func (s *storage) saveLocked(raw string, added *[]string) error {
 		return e
 	}
 	if _, e = tx.Exec("INSERT OR REPLACE INTO local_state VALUES('ui',?)", string(body)); e != nil {
+		return e
+	}
+	if e = projectArchive(tx); e != nil {
 		return e
 	}
 	if e = tx.Commit(); e != nil {
